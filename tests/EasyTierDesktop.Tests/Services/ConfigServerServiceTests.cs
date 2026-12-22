@@ -313,7 +313,7 @@ public class ConfigServerServiceTests
         f.SaveConfigServerSettings(ValidSettings(machineId: ""));
         var service = f.NewService();
         await service.InitializeAsync();
-        f.Ffi.ConfigServerConnected = true;
+        f.Ffi.ConfigServerConnected = false;
 
         var status = await service.ConnectAsync();
 
@@ -322,6 +322,7 @@ public class ConfigServerServiceTests
         Assert.Equal(status.MachineId, f.SettingsService.Load().ConfigServer.MachineId);
         var start = Assert.Single(f.Ffi.ConfigServerStarts);
         Assert.Equal(status.MachineId, start.MachineId);
+        f.Ffi.ConfigServerConnected = true;
         await WaitForStatusAsync(service, s => s.State == ConfigServerState.Connected, "connected state");
     }
 
@@ -538,7 +539,9 @@ public class ConfigServerServiceTests
             "network-1",
             null));
 
-        await WaitUntilAsync(() => !service.ContainsRemote("remote-A"), "remote-A removed");
+        await WaitUntilAsync(
+            () => !service.ContainsRemote("remote-A") && f.Runtime.GetState("remote-A") == RunState.Stopped,
+            "remote-A removed");
         Assert.Null(service.FindRemote("remote-A"));
         Assert.Equal(RunState.Stopped, f.Runtime.GetState("remote-A"));
         Assert.Empty((await service.GetStatusAsync()).Remote);
@@ -569,7 +572,9 @@ public class ConfigServerServiceTests
             "network-1",
             null));
 
-        await WaitUntilAsync(() => !service.ContainsRemote("remote-by-id"), "remote removed by id");
+        await WaitUntilAsync(
+            () => !service.ContainsRemote("remote-by-id") && f.Runtime.GetState("remote-by-id") == RunState.Stopped,
+            "remote removed by id");
         Assert.Null(service.FindRemote("remote-by-id"));
         Assert.Equal(RunState.Stopped, f.Runtime.GetState("remote-by-id"));
     }
@@ -1062,6 +1067,7 @@ public class ConfigServerServiceTests
         var status = await reentrant.Task;
         Assert.Equal(ConfigServerState.Disconnected, status.State);
         Assert.False(service.ContainsRemote("remote-reentrant"));
+        await WaitUntilAsync(() => f.Runtime.GetState("remote-reentrant") == RunState.Stopped, "remote runtime stopped");
         Assert.Equal(RunState.Stopped, f.Runtime.GetState("remote-reentrant"));
     }
 
@@ -1070,12 +1076,13 @@ public class ConfigServerServiceTests
     {
         await using var f = new Fixture();
         f.SaveConfigServerSettings(ValidSettings(autoConnect: true));
-        f.Ffi.ConfigServerConnected = true;
+        f.Ffi.ConfigServerConnected = false;
         var service = f.NewService();
 
         var manual = await service.ConnectAsync();
         Assert.Equal(ConfigServerState.Connecting, manual.State);
         Assert.Equal(1, f.Ffi.StartConfigServerCalls);
+        f.Ffi.ConfigServerConnected = true;
 
         await service.InitializeAsync();
         var status = await WaitForStatusAsync(service, s => s.State == ConfigServerState.Connected && s.Connected, "connected after initialize");
