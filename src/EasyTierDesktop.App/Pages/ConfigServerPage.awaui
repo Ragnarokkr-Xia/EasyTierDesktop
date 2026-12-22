@@ -1,0 +1,167 @@
+<div class="page-root config-server-page">
+    <ConfigServerSync Store="Store" OnConfigServerChanged="OnStoreConfigServerChanged" />
+
+    <div class="page-header">
+        <div class="page-heading">
+            <text class="page-title">@Store.T("configServer.title")</text>
+        </div>
+    </div>
+
+    <div class="config-grid">
+        <Card Class="config-card">
+            <CardHeader>
+                <CardTitle>@Store.T("configServer.status")</CardTitle>
+            </CardHeader>
+            <CardContent Class="config-status-content">
+                <div class="config-status-row">
+                    <div class="@StatusDotClass"></div>
+                    <text class="config-status-state">@StateText</text>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(LastError))
+                {
+                    <Alert Tone="AlertTone.Danger"
+                           Icon="@ArcIcons.CircleAlert"
+                           Title="@Store.T("configServer.lastError")"
+                           Description="@LastError" />
+                }
+            </CardContent>
+        </Card>
+
+        <Card Class="config-card">
+            <CardHeader>
+                <CardTitle>@Store.T("configServer.settings")</CardTitle>
+            </CardHeader>
+            <CardContent Class="config-form">
+                <div class="config-field">
+                    <text class="field-label">@Store.T("configServer.url")</text>
+                    <Input Class="config-input"
+                           Value="@DraftUrl"
+                           Placeholder="@Store.T("configServer.urlPlaceholder")"
+                           Disabled="@(!Editable)"
+                           Invalid="@UrlInvalid"
+                           ValueChanged="OnUrlChanged" />
+                    @if (UrlInvalid)
+                    {
+                        <text class="field-error">@Store.T("configServer.urlInvalid")</text>
+                    }
+                </div>
+
+                <div class="config-field">
+                    <text class="field-label">@Store.T("configServer.hostname")</text>
+                    <Input Class="config-input"
+                           Value="@DraftHostname"
+                           Disabled="@(!Editable)"
+                           ValueChanged="OnHostnameChanged" />
+                </div>
+
+                <div class="config-field">
+                    <text class="field-label">@Store.T("configServer.machineId")</text>
+                    <div class="config-inline-row">
+                        <Input Class="config-input mono"
+                               Value="@DraftMachineId"
+                               Disabled="@(!Editable)"
+                               ValueChanged="OnMachineIdChanged" />
+                        <Button Variant="ButtonVariant.Secondary"
+                                Size="ControlSize.Small"
+                                Disabled="@(Store.Busy.Value || !Editable)"
+                                OnClick="_ => RegenerateMachineId()">
+                            <Svg Document="@ArcIcons.RefreshCw" Class="icon-small" />
+                            <text>@Store.T("configServer.regenerate")</text>
+                        </Button>
+                    </div>
+                </div>
+
+                <div class="config-switch-row">
+                    <div class="config-switch-text">
+                        <text class="setting-label">@Store.T("configServer.secureMode")</text>
+                    </div>
+                    <Switch Checked="@DraftSecureMode"
+                            Disabled="@(!Editable)"
+                            CheckedChanged="OnSecureModeChanged" />
+                </div>
+
+                <div class="config-switch-row">
+                    <div class="config-switch-text">
+                        <text class="setting-label">@Store.T("configServer.autoConnect")</text>
+                        <text class="field-hint">@Store.T("configServer.autoConnectHint")</text>
+                    </div>
+                    <Switch Checked="@DraftAutoConnect"
+                            Disabled="@(!Editable)"
+                            CheckedChanged="OnAutoConnectChanged" />
+                </div>
+
+                <div class="config-actions">
+                    @if (IsActive)
+                    {
+                        <Button Variant="ButtonVariant.Danger"
+                                Size="ControlSize.Small"
+                                Disabled="@(Store.Busy.Value || IsStopping)"
+                                OnClick="_ => Disconnect()">
+                            <Svg Document="@ArcIcons.Square" Class="icon-small" />
+                            <text>@Store.T("configServer.disconnect")</text>
+                        </Button>
+                    }
+                    else
+                    {
+                        <Button Variant="ButtonVariant.Primary"
+                                Size="ControlSize.Small"
+                                Disabled="@(!CanConnect)"
+                                OnClick="_ => Connect()">
+                            <Svg Document="@ArcIcons.Zap" Class="icon-small" />
+                            <text>@Store.T("configServer.connect")</text>
+                        </Button>
+                    }
+                </div>
+            </CardContent>
+        </Card>
+
+        <Card Class="config-card">
+            <CardHeader>
+                <CardTitle>@Store.T("configServer.managed")</CardTitle>
+                <CardDescription>@Store.T("configServer.managedHint")</CardDescription>
+            </CardHeader>
+            <CardContent Class="managed-content">
+                @if (ManagedInstances.Count == 0)
+                {
+                    <div class="managed-empty">
+                        <EmptyState Title="@EmptyManagedTitle" Icon="@ArcIcons.Server" />
+                    </div>
+                }
+                else
+                {
+                    <ScrollArea Class="managed-scroll" Orientation="ScrollOrientation.Vertical">
+                        <div class="managed-list">
+                            @foreach (var item in ManagedInstances)
+                            {
+                                <div @key="RemoteKey(item)" class="managed-row">
+                                    <div class="managed-info">
+                                        <div class="managed-name-row">
+                                            <text class="managed-name">@RemoteName(item)</text>
+                                            <Badge Variant="@RemoteBadgeVariant(item.State)" ShowDot="true">@Store.T("state." + StateKey(item.State))</Badge>
+                                        </div>
+                                        <text class="managed-meta">@Store.T("runtime.networkName"): @(string.IsNullOrWhiteSpace(item.NetworkName) ? "--" : item.NetworkName)</text>
+                                        <text class="managed-meta mono">@Store.T("runtime.instanceName"): @(string.IsNullOrWhiteSpace(item.InstanceId) ? "--" : item.InstanceId)</text>
+                                        @if (!string.IsNullOrWhiteSpace(item.StateMessage))
+                                        {
+                                            <text class="managed-meta managed-message">@item.StateMessage</text>
+                                        }
+                                    </div>
+                                    <div class="managed-actions">
+                                        <Button Variant="ButtonVariant.Secondary"
+                                                Size="ControlSize.Small"
+                                                Disabled="@Store.Busy.Value"
+                                                OnClick="_ => ViewInNetwork(item.InstanceName)">
+                                            <Svg Document="@ArcIcons.ExternalLink" Class="icon-small" />
+                                            <text>@Store.T("configServer.viewInNetwork")</text>
+                                        </Button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </ScrollArea>
+                }
+                <text class="editor-hint">@Store.T("configServer.readonlyHint")</text>
+            </CardContent>
+        </Card>
+    </div>
+</div>

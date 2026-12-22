@@ -1,0 +1,193 @@
+<div class="icon-rail" role="navigation" aria-label="@Store.T("a11y.mainNavigation")">
+    <div class="rail-mark" aria-label="@Store.T("app.title")">
+        <Image Source="@AppIcon" Alt="@Store.T("app.title")" Class="rail-mark-icon" />
+    </div>
+
+    <div class="rail-group">
+        <Tooltip Content="@Store.T("nav.network")" Class="rail-tooltip" Side="Side.Right">
+            <Button Variant="@(Store.Page.Value == AppPage.Network ? ButtonVariant.Secondary : ButtonVariant.Ghost)"
+                    Size="ControlSize.Small"
+                    Class="rail-btn"
+                    aria-label="@Store.T("nav.network")"
+                    OnClick="_ => Navigate(AppPage.Network)">
+                <Svg Document="@ArcIcons.Globe" Class="rail-icon" />
+            </Button>
+        </Tooltip>
+        <Tooltip Content="@Store.T("nav.logs")" Class="rail-tooltip" Side="Side.Right">
+            <Button Variant="@(Store.Page.Value == AppPage.Logs ? ButtonVariant.Secondary : ButtonVariant.Ghost)"
+                    Size="ControlSize.Small"
+                    Class="rail-btn"
+                    aria-label="@Store.T("nav.logs")"
+                    OnClick="_ => Navigate(AppPage.Logs)">
+                <Svg Document="@ArcIcons.FileText" Class="rail-icon" />
+            </Button>
+        </Tooltip>
+        <Tooltip Content="@Store.T("nav.configServer")" Class="rail-tooltip" Side="Side.Right">
+            <Button Variant="@(Store.Page.Value == AppPage.ConfigServer ? ButtonVariant.Secondary : ButtonVariant.Ghost)"
+                    Size="ControlSize.Small"
+                    Class="rail-btn"
+                    aria-label="@Store.T("nav.configServer")"
+                    OnClick="_ => Navigate(AppPage.ConfigServer)">
+                <Svg Document="@ArcIcons.Server" Class="rail-icon" />
+            </Button>
+        </Tooltip>
+        <Tooltip Content="@Store.T("nav.settings")" Class="rail-tooltip" Side="Side.Right">
+            <Button Variant="@(Store.Page.Value == AppPage.Settings ? ButtonVariant.Secondary : ButtonVariant.Ghost)"
+                    Size="ControlSize.Small"
+                    Class="rail-btn"
+                    aria-label="@Store.T("nav.settings")"
+                    OnClick="_ => Navigate(AppPage.Settings)">
+                <Svg Document="@ArcIcons.Settings" Class="rail-icon" />
+            </Button>
+        </Tooltip>
+    </div>
+
+    <div class="rail-spacer"></div>
+
+    <div class="rail-group">
+        <Tooltip Content="@(Store.T("settings.language") + ": " + Store.T("language." + CurrentLanguage))" Class="rail-tooltip" Side="Side.Right">
+            <Button Variant="ButtonVariant.Ghost"
+                    Size="ControlSize.Small"
+                    Class="rail-btn"
+                    aria-label="@Store.T("settings.language")"
+                    OnClick="_ => _langOpen.Value = true">
+                <Svg Document="@ArcIcons.Languages" Class="rail-icon" />
+            </Button>
+        </Tooltip>
+        <Tooltip Content="@(Store.T("settings.theme") + ": " + Store.T("theme." + CurrentTheme))" Class="rail-tooltip" Side="Side.Right">
+            <Button Variant="ButtonVariant.Ghost"
+                    Size="ControlSize.Small"
+                    Class="rail-btn"
+                    aria-label="@Store.T("settings.theme")"
+                    OnClick="_ => CycleTheme()">
+                <Svg Document="@ThemeIcon" Class="rail-icon" />
+            </Button>
+        </Tooltip>
+    </div>
+
+    <Dialog Open="@_langOpen.Value" OnOpenChange="v => _langOpen.Value = v">
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>@Store.T("settings.language")</DialogTitle>
+                <DialogDescription>@Store.T("language.choose")</DialogDescription>
+            </DialogHeader>
+            <div class="dialog-stack">
+                @foreach (var language in Localization.SupportedLanguages)
+                {
+                    <Button @key="language"
+                            Variant="@(CurrentLanguage == language ? ButtonVariant.Primary : ButtonVariant.Ghost)"
+                            Class="lang-option-btn"
+                            OnClick="_ => ChooseLanguage(language)">
+                        @Store.T("language." + language)
+                    </Button>
+                }
+            </div>
+        </DialogContent>
+    </Dialog>
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+
+    readonly State<bool> _langOpen = new(false);
+
+    static readonly AwAUI.UI.ImageSource AppIconSource = AwAUI.UI.ImageSource.FromFile(
+        Path.Combine(AppContext.BaseDirectory, "Assets", "easytier-icon.png"));
+
+    AwAUI.UI.ImageSource AppIcon => AppIconSource;
+
+    string CurrentLanguage => Store.Settings.Value?.Language ?? "system";
+
+    string CurrentTheme => Store.Settings.Value?.ThemeMode ?? "auto";
+
+    SvgDocument ThemeIcon => CurrentTheme switch
+    {
+        "dark" => ArcIcons.Moon,
+        "light" => ArcIcons.Sun,
+        _ => ArcIcons.SunMoon,
+    };
+
+    void Navigate(AppPage page) => _ = NavigateAsync(page);
+
+    async Task NavigateAsync(AppPage page)
+    {
+        try
+        {
+            await Store.FlushSaveAsync();
+            await Store.SelectPageAsync(page);
+        }
+        catch (Exception ex)
+        {
+            Store.ErrorMessage.Value = string.IsNullOrWhiteSpace(ex.Message) ? Store.T("error.generic") : ex.Message;
+        }
+    }
+
+    void ChooseLanguage(string language)
+    {
+        _langOpen.Value = false;
+        _ = UpdateLanguageAsync(language);
+    }
+
+    async Task UpdateLanguageAsync(string language)
+    {
+        try
+        {
+            var updated = CopySettings(Store.Settings.Value);
+            updated.Language = language;
+            await Store.UpdateSettingsAsync(updated);
+        }
+        catch (Exception ex)
+        {
+            Store.ErrorMessage.Value = string.IsNullOrWhiteSpace(ex.Message) ? Store.T("error.generic") : ex.Message;
+        }
+    }
+
+    void CycleTheme()
+    {
+        string next = CurrentTheme switch
+        {
+            "auto" => "light",
+            "light" => "dark",
+            _ => "auto",
+        };
+        _ = UpdateThemeAsync(next);
+    }
+
+    async Task UpdateThemeAsync(string themeMode)
+    {
+        try
+        {
+            var updated = CopySettings(Store.Settings.Value);
+            updated.ThemeMode = themeMode;
+            await Store.UpdateSettingsAsync(updated);
+        }
+        catch (Exception ex)
+        {
+            Store.ErrorMessage.Value = string.IsNullOrWhiteSpace(ex.Message) ? Store.T("error.generic") : ex.Message;
+        }
+    }
+
+    static AppSettings CopySettings(AppSettings? source)
+    {
+        var value = source ?? new AppSettings();
+        return new AppSettings
+        {
+            ThemeMode = value.ThemeMode,
+            Language = value.Language,
+            AutoReconnect = value.AutoReconnect,
+            HideServerNodes = value.HideServerNodes,
+            LogLevel = value.LogLevel,
+            MaxLogEntries = value.MaxLogEntries,
+            ConfigServer = value.ConfigServer is null
+                ? new ConfigServerSettings()
+                : new ConfigServerSettings
+                {
+                    Url = value.ConfigServer.Url,
+                    Hostname = value.ConfigServer.Hostname,
+                    MachineId = value.ConfigServer.MachineId,
+                    SecureMode = value.ConfigServer.SecureMode,
+                    AutoConnect = value.ConfigServer.AutoConnect,
+                },
+        };
+    }
+}

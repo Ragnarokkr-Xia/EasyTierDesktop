@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Tomlyn" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EasyTierDesktop.Contracts\EasyTierDesktop.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EasyTierDesktop.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../native/libeasytier_ffi.so" Condition="Exists('../../native/libeasytier_ffi.so')" Link="libeasytier_ffi.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../native/libeasytier_ffi.dylib" Condition="Exists('../../native/libeasytier_ffi.dylib')" Link="libeasytier_ffi.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../native/easytier_ffi.dll" Condition="Exists('../../native/easytier_ffi.dll')" Link="easytier_ffi.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

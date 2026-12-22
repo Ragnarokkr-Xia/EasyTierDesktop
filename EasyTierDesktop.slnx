@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EasyTierDesktop.App/EasyTierDesktop.App.csproj" />
+    <Project Path="src/EasyTierDesktop.Backend/EasyTierDesktop.Backend.csproj" />
+    <Project Path="src/EasyTierDesktop.Contracts/EasyTierDesktop.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj" />
+  </Folder>
+</Solution>

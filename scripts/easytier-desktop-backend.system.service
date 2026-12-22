@@ -1,0 +1,51 @@
+# EasyTier Desktop backend — system service
+#
+# This example runs as the unprivileged easytier:easytier user/group and grants
+# only CAP_NET_ADMIN/CAP_NET_RAW so the backend can create TUN devices and manage
+# routes. If you choose to run as User=root instead, root already has these
+# privileges and the AmbientCapabilities/CapabilityBoundingSet lines can be removed.
+#
+# Publish the Release build to /opt/EasyTierDesktop first:
+#   dotnet publish src/EasyTierDesktop.Backend/EasyTierDesktop.Backend.csproj -c Release -o /opt/EasyTierDesktop
+#   dotnet publish src/EasyTierDesktop.App/EasyTierDesktop.App.csproj -c Release -o /opt/EasyTierDesktop
+#
+# Install:
+#   sudo install -m 0644 scripts/easytier-desktop-backend.system.service /etc/systemd/system/easytier-desktop-backend.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now easytier-desktop-backend.service
+#
+# The desktop user connects through the socket at /run/easytier-desktop/backend.sock
+# (set EASYTIER_DESKTOP_SOCKET=/run/easytier-desktop/backend.sock when launching the app).
+# Group=easytier grants members of that group access to the 0770 socket directory and 0660 socket;
+# add desktop users to the easytier group and re-login, or change Group to your admin group.
+
+[Unit]
+Description=EasyTier Desktop Backend
+Documentation=https://github.com/EasyTier/EasyTier
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=easytier
+Group=easytier
+# Non-root user/group: required to create TUN devices and manage routes.
+# Remove these two lines if you switch to User=root.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+RuntimeDirectory=easytier-desktop
+RuntimeDirectoryMode=0770
+StateDirectory=easytier-desktop
+StateDirectoryMode=0700
+WorkingDirectory=/opt/EasyTierDesktop
+Environment=EASYTIER_FFI_PATH=/opt/EasyTierDesktop/libeasytier_ffi.so
+Environment=EASYTIER_DESKTOP_SOCKET_DIR_MODE=0770
+Environment=EASYTIER_DESKTOP_SOCKET_MODE=0660
+ExecStart=/opt/EasyTierDesktop/EasyTierDesktop.Backend --socket /run/easytier-desktop/backend.sock --data-dir /var/lib/easytier-desktop
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

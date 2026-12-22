@@ -1,0 +1,36 @@
+# EasyTier Desktop backend — systemd user service
+#
+# Default program location: ~/.local/share/EasyTierDesktop (Release publish output)
+# Adjust the paths below if you install elsewhere (for example /opt/EasyTierDesktop).
+#
+# Install:
+#   mkdir -p ~/.config/systemd/user
+#   cp scripts/easytier-desktop-backend.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now easytier-desktop-backend.service
+#
+# The app and backend discover the same default socket/data paths automatically:
+#   socket: $XDG_RUNTIME_DIR/easytier-desktop/backend.sock
+#   data:   $XDG_CONFIG_HOME/EasyTierDesktop (default ~/.config/EasyTierDesktop)
+
+[Unit]
+Description=EasyTier Desktop Backend
+Documentation=https://github.com/EasyTier/EasyTier
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/EasyTierDesktop
+Environment=EASYTIER_FFI_PATH=%h/.local/share/EasyTierDesktop/libeasytier_ffi.so
+# Optional Unix socket permissions (octal, defaults 0700 / 0600):
+# Environment=EASYTIER_DESKTOP_SOCKET_DIR_MODE=0770
+# Environment=EASYTIER_DESKTOP_SOCKET_MODE=0660
+ExecStart=%h/.local/share/EasyTierDesktop/EasyTierDesktop.Backend
+Restart=on-failure
+RestartSec=2
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

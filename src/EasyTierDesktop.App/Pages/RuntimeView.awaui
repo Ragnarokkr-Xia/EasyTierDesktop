@@ -1,0 +1,361 @@
+<div class="runtime-root">
+    <div class="detail-head">
+        <div class="detail-head-info">
+            <div class="detail-title-row">
+                <text class="detail-title">@HeaderTitle</text>
+                <Badge Variant="@StateBadgeVariant()" ShowDot="true">@Store.T("state." + StateKey(Store.SelectedRunState.Value))</Badge>
+                @if (Store.SelectedIsRemote.Value)
+                {
+                    <Badge Variant="BadgeVariant.Accent">@Store.T("network.remoteBadge")</Badge>
+                    <Badge Variant="BadgeVariant.Outline">@Store.T("network.readonly")</Badge>
+                }
+            </div>
+            <text class="detail-sub">@HeaderSubtitle</text>
+        </div>
+    </div>
+
+    <Tabs Value="@_tab.Value"
+          ValueChanged="v => _tab.Value = v"
+          Variant="TabsVariant.Line"
+          Class="editor-tabs">
+        <TabsList>
+            <TabsTrigger Value="state">@Store.T("runtime.state")</TabsTrigger>
+            <TabsTrigger Value="logs">@Store.T("runtime.logs")</TabsTrigger>
+        </TabsList>
+
+        <TabsContent Value="state" Class="editor-tab-content">
+            <div class="runtime-body">
+                @if (Store.Runtime.Value is { } snapshot)
+                {
+                    @if (!string.IsNullOrWhiteSpace(snapshot.StateMessage))
+                    {
+                        <Alert Tone="@MessageTone(snapshot.State)"
+                               Icon="@MessageIcon(snapshot.State)"
+                               Title="@Store.T("state." + StateKey(snapshot.State))"
+                               Description="@snapshot.StateMessage" />
+                    }
+
+                    <div class="runtime-section-head">
+                        <text class="runtime-section-title">@Store.T("runtime.nodes") (@snapshot.Nodes.Count)</text>
+                    </div>
+
+                    @if (snapshot.Nodes.Count == 0)
+                    {
+                        <EmptyState Title="@Store.T("runtime.noNodes")"
+                                    Icon="@ArcIcons.Server" />
+                    }
+                    else
+                    {
+                        <div class="nodes-grid">
+                            @foreach (var node in snapshot.Nodes)
+                            {
+                                @(BuildNodeCard(node))
+                            }
+                        </div>
+                    }
+                }
+                else
+                {
+                    <EmptyState Title="@Store.T("runtime.empty")"
+                                Icon="@ArcIcons.Activity" />
+                }
+            </div>
+        </TabsContent>
+
+        <TabsContent Value="logs" Class="editor-tab-content">
+            <div class="runtime-body">
+                @if (Store.Runtime.Value is { } logSnapshot && logSnapshot.Logs.Count > 0)
+                {
+                    <ScrollArea MaxHeight="480px" Orientation="ScrollOrientation.Vertical">
+                        @(BuildLogLines(logSnapshot.Logs))
+                    </ScrollArea>
+                }
+                else
+                {
+                    <EmptyState Title="@Store.T("runtime.noLogs")"
+                                Icon="@ArcIcons.FileText" />
+                }
+            </div>
+        </TabsContent>
+    </Tabs>
+
+    <div class="runtime-footer">
+        <Button Variant="ButtonVariant.Secondary"
+                Size="ControlSize.Small"
+                Disabled="@Store.Busy.Value"
+                OnClick="_ => ExportLogs()">
+            <Svg Document="@ArcIcons.Download" Class="icon-small" />
+            <text>@Store.T("runtime.exportLogs")</text>
+        </Button>
+    </div>
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+
+    readonly State<string> _tab = new("state");
+
+    ConfigSummary? SelectedSummary =>
+        Store.Configs.Value.FirstOrDefault(c => c.InstanceName == Store.SelectedInstance.Value);
+
+    string HeaderTitle
+    {
+        get
+        {
+            var summary = SelectedSummary;
+            if (summary is not null && !string.IsNullOrWhiteSpace(summary.DisplayName))
+            {
+                return summary.DisplayName;
+            }
+
+            return Store.SelectedInstance.Value ?? "";
+        }
+    }
+
+    string HeaderSubtitle
+    {
+        get
+        {
+            var name = Store.SelectedInstance.Value ?? "";
+            if (!Store.SelectedIsRemote.Value)
+            {
+                return Store.T("runtime.instanceName") + ": " + name;
+            }
+
+            var summary = SelectedSummary;
+            var networkName = string.IsNullOrWhiteSpace(summary?.NetworkName) ? "--" : summary!.NetworkName;
+            return Store.T("runtime.instanceName") + ": " + name + "  ·  " +
+                Store.T("runtime.networkName") + ": " + networkName;
+        }
+    }
+
+    static string StateKey(RunState state) => state switch
+    {
+        RunState.Starting => "starting",
+        RunState.Running => "running",
+        RunState.Stopping => "stopping",
+        RunState.Error => "error",
+        _ => "stopped",
+    };
+
+    BadgeVariant StateBadgeVariant() => Store.SelectedRunState.Value switch
+    {
+        RunState.Running => BadgeVariant.Success,
+        RunState.Starting or RunState.Stopping => BadgeVariant.Warning,
+        RunState.Error => BadgeVariant.Danger,
+        _ => BadgeVariant.Secondary,
+    };
+
+    static AlertTone MessageTone(RunState state) => state switch
+    {
+        RunState.Error => AlertTone.Danger,
+        RunState.Starting or RunState.Stopping => AlertTone.Warning,
+        _ => AlertTone.Info,
+    };
+
+    static SvgDocument MessageIcon(RunState state) => state switch
+    {
+        RunState.Error => ArcIcons.CircleAlert,
+        RunState.Starting or RunState.Stopping => ArcIcons.CircleAlert,
+        _ => ArcIcons.Info,
+    };
+
+    static string NodeTypeKey(NodeConnectionType type) => type switch
+    {
+        NodeConnectionType.Local => "node.local",
+        NodeConnectionType.Server => "node.server",
+        NodeConnectionType.P2P => "node.p2p",
+        NodeConnectionType.Relay => "node.relay",
+        _ => "node.local",
+    };
+
+    static string NodeAccentClass(NodeInfo node, bool badLatency) => node.ConnectionType switch
+    {
+        NodeConnectionType.Local => "node-accent-local",
+        NodeConnectionType.Server => "node-accent-server",
+        NodeConnectionType.P2P => node.LatencyMs is null
+            ? "node-accent-p2p-neutral"
+            : badLatency
+                ? "node-accent-p2p-bad"
+                : (node.LatencyMs is int p2p && p2p >= 60 ? "node-accent-p2p-warn" : "node-accent-p2p-fast"),
+        NodeConnectionType.Relay => badLatency ? "node-accent-relay-bad" : "node-accent-relay",
+        _ => "",
+    };
+
+    static BadgeVariant NodeBadgeVariant(NodeInfo node, bool badLatency) => node.ConnectionType switch
+    {
+        NodeConnectionType.Local => BadgeVariant.Accent,
+        NodeConnectionType.Server => BadgeVariant.Outline,
+        NodeConnectionType.P2P => node.LatencyMs is null
+            ? BadgeVariant.Secondary
+            : node.LatencyMs is int p2p && p2p >= 200
+                ? BadgeVariant.Danger
+                : (node.LatencyMs is int warn && warn >= 60 ? BadgeVariant.Warning : BadgeVariant.Success),
+        NodeConnectionType.Relay => badLatency ? BadgeVariant.Danger : BadgeVariant.Outline,
+        _ => BadgeVariant.Secondary,
+    };
+
+    static string NodeBadgeClass(NodeInfo node, bool badLatency) => node.ConnectionType switch
+    {
+        NodeConnectionType.Server => "node-badge-server",
+        NodeConnectionType.Relay => badLatency ? "" : "node-badge-relay",
+        _ => "",
+    };
+
+    Node BuildNodeCard(NodeInfo node)
+    {
+        var badLatency = node.LatencyMs is int ms && ms >= 200;
+        var title = string.IsNullOrWhiteSpace(node.Hostname) ? node.Ip : node.Hostname;
+        var badges = new List<Node>
+        {
+            new Badge
+            {
+                Variant = NodeBadgeVariant(node, badLatency),
+                Class = NodeBadgeClass(node, badLatency),
+                Children = [new Text(Store.T(NodeTypeKey(node.ConnectionType)))],
+            },
+        };
+
+        if (node.IsLocal && node.ConnectionType != NodeConnectionType.Local)
+        {
+            badges.Add(new Badge
+            {
+                Variant = BadgeVariant.Secondary,
+                Children = [new Text(Store.T("node.local"))],
+            });
+        }
+
+        if (node.IsPublicServer)
+        {
+            badges.Add(new Badge
+            {
+                Variant = BadgeVariant.Secondary,
+                Children = [new Text(Store.T("runtime.publicServer"))],
+            });
+        }
+
+        var latencyText = node.LatencyMs is int latency ? $"{latency} ms" : "--";
+        var meta = new Div
+        {
+            Class = "node-meta",
+            Children =
+            [
+                new Text(Store.T("runtime.ip")) { Class = "node-meta-label" },
+                new Text(string.IsNullOrWhiteSpace(node.Ip) ? "--" : node.Ip) { Class = "node-meta-value" },
+                new Text(Store.T("runtime.hostname")) { Class = "node-meta-label" },
+                new Text(string.IsNullOrWhiteSpace(node.Hostname) ? "--" : node.Hostname) { Class = "node-meta-value" },
+                new Text(Store.T("runtime.latency")) { Class = "node-meta-label" },
+                new Text(latencyText) { Class = "node-meta-value" },
+                new Text(Store.T("runtime.protocol")) { Class = "node-meta-label" },
+                new Text(string.IsNullOrWhiteSpace(node.Protocol) ? "--" : node.Protocol) { Class = "node-meta-value" },
+            ],
+        };
+
+        return new Card
+        {
+            Key = "node-" + node.Ip + "-" + node.Hostname,
+            Class = "node-card " + NodeAccentClass(node, badLatency),
+            Children =
+            [
+                new CardContent
+                {
+                    Children =
+                    [
+                        new Div
+                        {
+                            Class = "node-head",
+                            Children =
+                            [
+                                new Text(title) { Class = "node-host" },
+                                new Div { Class = "node-badges", Children = new NodeList(badges) },
+                            ],
+                        },
+                        meta,
+                    ],
+                },
+            ],
+        };
+    }
+
+    Node BuildLogLines(IReadOnlyList<RuntimeLogLine> lines)
+    {
+        var rows = new List<Node>();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            var levelKey = line.Level switch
+            {
+                LogLevel.Warning => "warning",
+                LogLevel.Error => "error",
+                _ => "info",
+            };
+            rows.Add(new Div
+            {
+                Key = "log-" + i,
+                Class = "runtime-log-line",
+                Children =
+                [
+                    new Text(line.Timestamp ?? "") { Class = "runtime-log-time" },
+                    new Text(Store.T("logs.level." + levelKey)) { Class = "runtime-log-level runtime-log-level-" + levelKey },
+                    new Text(line.Message ?? "") { Class = "runtime-log-message" },
+                ],
+            });
+        }
+
+        return new Div { Class = "runtime-log-list", Children = new NodeList(rows) };
+    }
+
+    void ExportLogs()
+    {
+        _ = ExportLogsAsync();
+    }
+
+    async Task ExportLogsAsync()
+    {
+        if (Store.Busy.Value)
+        {
+            return;
+        }
+
+        var name = Store.SelectedInstance.Value;
+        if (string.IsNullOrEmpty(name))
+        {
+            return;
+        }
+
+        try
+        {
+            var options = new FilePickerOptions
+            {
+                Title = Store.T("runtime.exportLogs"),
+                SuggestedFileName = name + ".log",
+            };
+            var type = new FilePickerFileType("Log");
+            type.Patterns.Add("*.log");
+            type.Patterns.Add("*.txt");
+            options.FileTypes.Add(type);
+
+            var result = await Platform.Files.PickSaveFileAsync(options);
+            switch (result.Status)
+            {
+                case PickerStatus.Ok:
+                    if (result.Value is { } file && !string.IsNullOrWhiteSpace(file.Path))
+                    {
+                        await Store.ExportRuntimeLogsAsync(name, file.Path);
+                    }
+
+                    break;
+                case PickerStatus.Unsupported:
+                    Store.ErrorMessage.Value = Store.T("error.pickerUnsupported");
+                    break;
+                case PickerStatus.Failed:
+                    Store.ErrorMessage.Value = result.Error?.Message ?? Store.T("error.pickerFailed");
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Store.ErrorMessage.Value = string.IsNullOrWhiteSpace(ex.Message) ? Store.T("error.generic") : ex.Message;
+        }
+    }
+}

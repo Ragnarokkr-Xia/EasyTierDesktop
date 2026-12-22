@@ -1,0 +1,182 @@
+<div class="list-editor">
+    <div>
+        <Button Variant="ButtonVariant.Secondary"
+                Size="ControlSize.Small"
+                OnClick="_ => AddRow()">
+            <Svg Document="@ArcIcons.Plus" Class="icon-small" />
+            <text>@Store.T("common.add")</text>
+        </Button>
+    </div>
+
+    @if (_rows.Value.Count == 0)
+    {
+        <text class="list-editor-empty">@Store.T("editor.noItems")</text>
+    }
+    else
+    {
+        @(BuildRows())
+    }
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+    public IReadOnlyList<ServerPeer> Items { get; set; } = Array.Empty<ServerPeer>();
+    public Action<IReadOnlyList<ServerPeer>>? OnChanged { get; set; }
+
+    sealed record ServerRow
+    {
+        public string Key { get; init; } = "";
+        public string Uri { get; init; } = "";
+        public string PublicKey { get; init; } = "";
+    }
+
+    readonly State<List<ServerRow>> _rows = new(new List<ServerRow>());
+
+    protected override void OnMount()
+    {
+        var rows = new List<ServerRow>();
+        var index = 0;
+        foreach (var item in Items)
+        {
+            rows.Add(new ServerRow
+            {
+                Key = "server-row-" + index++,
+                Uri = item?.Uri ?? "",
+                PublicKey = item?.PublicKey ?? "",
+            });
+        }
+
+        _rows.Value = rows;
+    }
+
+    Node BuildRows()
+    {
+        var rows = _rows.Value;
+        var nodes = new List<Node>();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            int index = i;
+            var row = rows[i];
+            nodes.Add(new Div
+            {
+                Key = row.Key,
+                Class = "server-row",
+                Children =
+                [
+                    new Div
+                    {
+                        Class = "server-row-head",
+                        Children =
+                        [
+                            new Text(string.Format("{0} #{1}", Store.T("field.servers"), index + 1)) { Class = "server-row-title" },
+                            new AwA.Arc.Button
+                            {
+                                Variant = ButtonVariant.Ghost,
+                                Size = ControlSize.Small,
+                                Class = "row-icon-btn",
+                                OnClick = _ => RemoveRow(index),
+                                Children =
+                                [
+                                    new Svg(ArcIcons.Trash2) { Class = "row-action-icon" },
+                                ],
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.serverUri"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = row.Uri,
+                                ValueChanged = v => UpdateRow(index, r => r with { Uri = v ?? "" }),
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.publicKey"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = row.PublicKey,
+                                ValueChanged = v => UpdateRow(index, r => r with { PublicKey = v ?? "" }),
+                            },
+                        ],
+                    },
+                ],
+            });
+        }
+
+        return new Div { Class = "list-editor-rows", Children = new NodeList(nodes) };
+    }
+
+    void AddRow()
+    {
+        var next = new List<ServerRow>(_rows.Value) { new() { Key = "server-new-" + Guid.NewGuid().ToString("N") } };
+        _rows.Value = next;
+    }
+
+    void RemoveRow(int index)
+    {
+        var current = _rows.Value;
+        if (index < 0 || index >= current.Count)
+        {
+            return;
+        }
+
+        var next = new List<ServerRow>(current.Count - 1);
+        for (int i = 0; i < current.Count; i++)
+        {
+            if (i != index)
+            {
+                next.Add(current[i]);
+            }
+        }
+
+        _rows.Value = next;
+        Emit(next);
+    }
+
+    void UpdateRow(int index, Func<ServerRow, ServerRow> updater)
+    {
+        var current = _rows.Value;
+        if (index < 0 || index >= current.Count)
+        {
+            return;
+        }
+
+        var next = new List<ServerRow>(current.Count);
+        for (int i = 0; i < current.Count; i++)
+        {
+            next.Add(i == index ? updater(current[i]) : current[i]);
+        }
+
+        _rows.Value = next;
+        Emit(next);
+    }
+
+    void Emit(List<ServerRow> rows)
+    {
+        var result = new List<ServerPeer>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+        {
+            var uri = row.Uri?.Trim() ?? "";
+            if (uri.Length == 0 || !seen.Add(uri))
+            {
+                continue;
+            }
+
+            result.Add(new ServerPeer
+            {
+                Uri = uri,
+                PublicKey = string.IsNullOrWhiteSpace(row.PublicKey) ? null : row.PublicKey.Trim(),
+            });
+        }
+
+        OnChanged?.Invoke(result);
+    }
+}

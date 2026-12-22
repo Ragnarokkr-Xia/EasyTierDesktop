@@ -1,0 +1,247 @@
+<div class="list-editor">
+    <div>
+        <Button Variant="ButtonVariant.Secondary"
+                Size="ControlSize.Small"
+                OnClick="_ => AddRow()">
+            <Svg Document="@ArcIcons.Plus" Class="icon-small" />
+            <text>@Store.T("common.add")</text>
+        </Button>
+    </div>
+
+    @if (_rows.Value.Count == 0)
+    {
+        <text class="list-editor-empty">@Store.T("editor.noItems")</text>
+    }
+    else
+    {
+        @(BuildRows())
+    }
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+    public IReadOnlyList<ProxyNetwork> Items { get; set; } = Array.Empty<ProxyNetwork>();
+    public Action<IReadOnlyList<ProxyNetwork>>? OnChanged { get; set; }
+
+    static readonly string[] AllowedProtocols = ["tcp", "udp", "icmp"];
+
+    sealed record ProxyRow
+    {
+        public string Key { get; init; } = "";
+        public string Cidr { get; init; } = "";
+        public string MappedCidr { get; init; } = "";
+        public List<string> Allow { get; init; } = new() { "tcp", "udp", "icmp" };
+    }
+
+    readonly State<List<ProxyRow>> _rows = new(new List<ProxyRow>());
+
+    protected override void OnMount()
+    {
+        var rows = new List<ProxyRow>();
+        var index = 0;
+        foreach (var item in Items)
+        {
+            var allow = new List<string>();
+            if (item?.Allow is { } source)
+            {
+                foreach (var protocol in source)
+                {
+                    var normalized = protocol?.Trim().ToLowerInvariant() ?? "";
+                    if (AllowedProtocols.Contains(normalized, StringComparer.Ordinal) && !allow.Contains(normalized, StringComparer.Ordinal))
+                    {
+                        allow.Add(normalized);
+                    }
+                }
+            }
+
+            rows.Add(new ProxyRow
+            {
+                Key = "proxy-row-" + index++,
+                Cidr = item?.Cidr ?? "",
+                MappedCidr = item?.MappedCidr ?? "",
+                Allow = allow.Count == 0
+                    ? new List<string> { "tcp", "udp", "icmp" }
+                    : allow,
+            });
+        }
+
+        _rows.Value = rows;
+    }
+
+    Node BuildRows()
+    {
+        var rows = _rows.Value;
+        var nodes = new List<Node>();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            int index = i;
+            var row = rows[i];
+            var allowNodes = new List<Node>
+            {
+                new Text(Store.T("editor.proxyAllow")) { Class = "proxy-allow-label" },
+            };
+            foreach (var protocol in AllowedProtocols)
+            {
+                var code = protocol;
+                allowNodes.Add(new Checkbox
+                {
+                    Label = code,
+                    Checked = row.Allow.Contains(code, StringComparer.Ordinal),
+                    CheckedChanged = v => ToggleAllow(index, code, v),
+                });
+            }
+
+            nodes.Add(new Div
+            {
+                Key = row.Key,
+                Class = "proxy-row",
+                Children =
+                [
+                    new Div
+                    {
+                        Class = "server-row-head",
+                        Children =
+                        [
+                            new Text(string.Format("{0} #{1}", Store.T("field.proxyNetworks"), index + 1)) { Class = "server-row-title" },
+                            new AwA.Arc.Button
+                            {
+                                Variant = ButtonVariant.Ghost,
+                                Size = ControlSize.Small,
+                                Class = "row-icon-btn",
+                                OnClick = _ => RemoveRow(index),
+                                Children =
+                                [
+                                    new Svg(ArcIcons.Trash2) { Class = "row-action-icon" },
+                                ],
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.proxyCidr"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = row.Cidr,
+                                ValueChanged = v => UpdateRow(index, r => r with { Cidr = v ?? "" }),
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.proxyMappedCidr"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = row.MappedCidr,
+                                ValueChanged = v => UpdateRow(index, r => r with { MappedCidr = v ?? "" }),
+                            },
+                        ],
+                    },
+                    new Div { Class = "proxy-allow-row", Children = new NodeList(allowNodes) },
+                ],
+            });
+        }
+
+        return new Div { Class = "list-editor-rows", Children = new NodeList(nodes) };
+    }
+
+    void AddRow()
+    {
+        var next = new List<ProxyRow>(_rows.Value)
+        {
+            new()
+            {
+                Key = "proxy-new-" + Guid.NewGuid().ToString("N"),
+                Allow = new List<string> { "tcp", "udp", "icmp" },
+            },
+        };
+        _rows.Value = next;
+    }
+
+    void RemoveRow(int index)
+    {
+        var current = _rows.Value;
+        if (index < 0 || index >= current.Count)
+        {
+            return;
+        }
+
+        var next = new List<ProxyRow>(current.Count - 1);
+        for (int i = 0; i < current.Count; i++)
+        {
+            if (i != index)
+            {
+                next.Add(current[i]);
+            }
+        }
+
+        _rows.Value = next;
+        Emit(next);
+    }
+
+    void UpdateRow(int index, Func<ProxyRow, ProxyRow> updater)
+    {
+        var current = _rows.Value;
+        if (index < 0 || index >= current.Count)
+        {
+            return;
+        }
+
+        var next = new List<ProxyRow>(current.Count);
+        for (int i = 0; i < current.Count; i++)
+        {
+            next.Add(i == index ? updater(current[i]) : current[i]);
+        }
+
+        _rows.Value = next;
+        Emit(next);
+    }
+
+    void ToggleAllow(int index, string protocol, bool enabled)
+    {
+        UpdateRow(index, row =>
+        {
+            var allow = new List<string>(row.Allow);
+            if (enabled)
+            {
+                if (!allow.Contains(protocol, StringComparer.Ordinal))
+                {
+                    allow.Add(protocol);
+                }
+            }
+            else
+            {
+                allow.RemoveAll(p => string.Equals(p, protocol, StringComparison.Ordinal));
+            }
+
+            allow = AllowedProtocols.Where(p => allow.Contains(p, StringComparer.Ordinal)).ToList();
+            return row with { Allow = allow };
+        });
+    }
+
+    void Emit(List<ProxyRow> rows)
+    {
+        var result = new List<ProxyNetwork>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in rows)
+        {
+            var cidr = row.Cidr?.Trim() ?? "";
+            if (cidr.Length == 0 || !seen.Add(cidr))
+            {
+                continue;
+            }
+
+            result.Add(new ProxyNetwork
+            {
+                Cidr = cidr,
+                MappedCidr = string.IsNullOrWhiteSpace(row.MappedCidr) ? null : row.MappedCidr.Trim(),
+                Allow = AllowedProtocols.Where(p => row.Allow.Contains(p, StringComparer.Ordinal)).ToList(),
+            });
+        }
+
+        OnChanged?.Invoke(result);
+    }
+}

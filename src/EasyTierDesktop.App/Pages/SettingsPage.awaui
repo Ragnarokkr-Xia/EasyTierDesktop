@@ -1,0 +1,127 @@
+<div class="page-root settings-page">
+    <div class="page-header">
+        <div class="page-heading">
+            <text class="page-title">@Store.T("settings.title")</text>
+            <text class="page-subtitle">@Store.T("settings.backend") @(Store.SystemInfo.Value?.BackendVersion ?? "--")</text>
+        </div>
+    </div>
+
+    <div class="settings-stack">
+        <Card Class="settings-card">
+            <CardHeader>
+                <CardTitle>@Store.T("settings.behavior")</CardTitle>
+            </CardHeader>
+            <CardContent Class="settings-content">
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <text class="setting-label">@Store.T("settings.autoReconnect")</text>
+                    </div>
+                    <Switch Checked="@IsAutoReconnect"
+                            Disabled="@SettingsDisabled"
+                            CheckedChanged="OnAutoReconnectChanged" />
+                </div>
+                <div class="setting-row">
+                    <div class="setting-text">
+                        <text class="setting-label">@Store.T("settings.hideServerNodes")</text>
+                    </div>
+                    <Switch Checked="@IsHideServerNodes"
+                            Disabled="@SettingsDisabled"
+                            CheckedChanged="OnHideServerNodesChanged" />
+                </div>
+            </CardContent>
+        </Card>
+
+        <Card Class="settings-card">
+            <CardHeader>
+                <CardTitle>@Store.T("logs.title")</CardTitle>
+            </CardHeader>
+            <CardContent Class="settings-form-grid">
+                <div class="config-field">
+                    <text class="field-label">@Store.T("settings.logLevel")</text>
+                    <Select Value="@LogLevelValue"
+                            Options="@LogLevelOptions"
+                            Disabled="@SettingsDisabled"
+                            ValueChanged="OnLogLevelChanged" />
+                </div>
+                <div class="config-field">
+                    <text class="field-label">@Store.T("settings.maxLogEntries")</text>
+                    <Input InputType="number"
+                           Value="@MaxEntriesText"
+                           Disabled="@SettingsDisabled"
+                           ValueChanged="OnMaxEntriesValueChanged"
+                           OnChange="OnMaxEntriesChange"
+                           OnSubmit="OnMaxEntriesSubmit" />
+                    <text class="field-hint">@Store.T("settings.maxLogEntriesHint")</text>
+                </div>
+            </CardContent>
+        </Card>
+
+        <Card Class="settings-card">
+            <CardHeader>
+                <CardTitle>@Store.T("settings.version")</CardTitle>
+            </CardHeader>
+            <CardContent Class="settings-content">
+                @if (Store.SystemInfo.Value is { FfiLoaded: false })
+                {
+                    <Alert Tone="AlertTone.Warning"
+                           Icon="@ArcIcons.TriangleAlert"
+                           Title="@Store.T("status.ffiUnavailable")"
+                           Description="@Store.T("error.ffiUnavailable")" />
+                }
+                <div class="version-grid">
+                    <div class="version-item">
+                        <text class="version-label">@Store.T("settings.appVersion")</text>
+                        <text class="version-value">@AppVersion.Current</text>
+                    </div>
+                    <div class="version-item">
+                        <text class="version-label">@Store.T("settings.ffiVersion")</text>
+                        <text class="version-value">@FfiVersionText</text>
+                    </div>
+                    <div class="version-item">
+                        <text class="version-label">@Store.T("settings.backendVersion")</text>
+                        <text class="version-value">@BackendVersionText</text>
+                    </div>
+                    <div class="version-item">
+                        <text class="version-label">@Store.T("settings.backendState")</text>
+                        <text class="version-value">@BackendStateText</text>
+                    </div>
+                    <div class="version-item">
+                        <text class="version-label">@Store.T("settings.ffiLoaded")</text>
+                        <text class="version-value">@FfiLoadedText</text>
+                    </div>
+                    <div class="version-item">
+                        <text class="version-label">@Store.T("settings.privileged")</text>
+                        <text class="version-value">@PrivilegedText</text>
+                    </div>
+                    <div class="version-item version-item-wide">
+                        <text class="version-label">@Store.T("settings.socketPath")</text>
+                        <text class="version-value version-mono">@SocketPathText</text>
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+
+        <Card Class="settings-card">
+            <CardHeader>
+                <CardTitle>@Store.T("settings.about")</CardTitle>
+            </CardHeader>
+            <CardContent Class="settings-content">
+                <div class="about-links">
+                    <Button Variant="ButtonVariant.Secondary"
+                            Size="ControlSize.Small"
+                            OnClick="_ => OpenLink(EasyTierUrl)">
+                        <Svg Document="@ArcIcons.ExternalLink" Class="icon-small" />
+                        <text>@Store.T("settings.aboutEasyTier")</text>
+                    </Button>
+                    <Button Variant="ButtonVariant.Secondary"
+                            Size="ControlSize.Small"
+                            OnClick="_ => OpenLink(AwAUIUrl)">
+                        <Svg Document="@ArcIcons.ExternalLink" Class="icon-small" />
+                        <text>@Store.T("settings.aboutAwaui")</text>
+                    </Button>
+                </div>
+                <text class="editor-hint">@Store.T("app.title") @AppVersion.Current</text>
+            </CardContent>
+        </Card>
+    </div>
+</div>

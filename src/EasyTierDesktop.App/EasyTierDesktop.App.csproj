@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AwAUI.Desktop.App" />
+    <PackageReference Include="AwAUI.Markup" />
+    <PackageReference Include="AwAUI.Arc" />
+    <PackageReference Include="AwAUI.DevTools" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EasyTierDesktop.Contracts\EasyTierDesktop.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AwAUIGlobalStylesheet Include="Styles/app.css" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Assets\easytier-icon.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\easytier-icon.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

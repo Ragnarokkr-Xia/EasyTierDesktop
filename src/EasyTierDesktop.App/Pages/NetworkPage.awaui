@@ -1,0 +1,166 @@
+<div class="network-page">
+    <div class="network-list-panel">
+        <div class="network-list-head">
+            <text class="section-title">@Store.T("network.instances")</text>
+            <Badge Variant="BadgeVariant.Secondary">@Store.Configs.Value.Count</Badge>
+        </div>
+
+        <ScrollArea Class="network-list-scroll" Orientation="ScrollOrientation.Vertical">
+            @if (Store.Configs.Value.Count == 0)
+            {
+                <div class="network-list-empty">
+                    <EmptyState Title="@Store.T("network.empty")"
+                                Icon="@ArcIcons.Inbox" />
+                </div>
+            }
+            else
+            {
+                <div class="network-list">
+                    @foreach (var item in Store.Configs.Value)
+                    {
+                        <div @key="RowKey(item)" class="@RowClass(item)">
+                            <Button Variant="ButtonVariant.Ghost"
+                                    Size="ControlSize.Small"
+                                    Class="net-row-main"
+                                    OnClick="_ => SelectRow(item.InstanceName)">
+                                <div class="@StateDotClass(item)"></div>
+                                <div class="net-row-text">
+                                    <text class="net-row-name">@RowName(item)</text>
+                                    <text class="net-row-state">@StateTextLocalized(item)</text>
+                                </div>
+                            </Button>
+
+                            @if (item.Source == ConfigSource.ConfigServer)
+                            {
+                                <span class="net-row-badge">
+                                    <Badge Variant="BadgeVariant.Outline">@Store.T("network.readonly")</Badge>
+                                </span>
+                            }
+
+                            @if (item.Source != ConfigSource.ConfigServer)
+                            {
+                                <div class="net-row-actions">
+                                    @if (item.State is RunState.Running or RunState.Starting or RunState.Stopping or RunState.Error)
+                                    {
+                                        <Tooltip Content="@Store.T("network.stop")" Class="tooltip-wrap" Side="Side.Left">
+                                            <Button Variant="ButtonVariant.Ghost"
+                                                    Size="ControlSize.Small"
+                                                    Class="row-icon-btn row-stop"
+                                                    Disabled="@(Store.Busy.Value || item.State == RunState.Stopping)"
+                                                    aria-label="@Store.T("network.stop")"
+                                                    OnClick="_ => StopRow(item)">
+                                                <Svg Document="@ArcIcons.Square" Class="row-action-icon" />
+                                            </Button>
+                                        </Tooltip>
+                                    }
+                                    @if (item.State is RunState.Stopped or RunState.Error)
+                                    {
+                                        <Tooltip Content="@Store.T("network.start")" Class="tooltip-wrap" Side="Side.Left">
+                                            <Button Variant="ButtonVariant.Ghost"
+                                                    Size="ControlSize.Small"
+                                                    Class="row-icon-btn row-play"
+                                                    Disabled="@Store.Busy.Value"
+                                                    aria-label="@Store.T("network.start")"
+                                                    OnClick="_ => ToggleRow(item)">
+                                                <Svg Document="@ArcIcons.Play" Class="row-action-icon" />
+                                            </Button>
+                                        </Tooltip>
+                                    }
+
+                                    <Tooltip Content="@Store.T("network.rename")" Class="tooltip-wrap" Side="Side.Left">
+                                        <Button Variant="ButtonVariant.Ghost"
+                                                Size="ControlSize.Small"
+                                                Class="row-icon-btn"
+                                                Disabled="@Store.Busy.Value"
+                                                aria-label="@Store.T("network.rename")"
+                                                OnClick="_ => OpenRename(item)">
+                                            <Svg Document="@ArcIcons.Pencil" Class="row-action-icon" />
+                                        </Button>
+                                    </Tooltip>
+
+                                    <Tooltip Content="@Store.T("network.delete")" Class="tooltip-wrap" Side="Side.Left">
+                                        <Button Variant="ButtonVariant.Ghost"
+                                                Size="ControlSize.Small"
+                                                Class="row-icon-btn row-delete"
+                                                Disabled="@Store.Busy.Value"
+                                                aria-label="@Store.T("network.delete")"
+                                                OnClick="_ => OpenDelete(item)">
+                                            <Svg Document="@ArcIcons.Trash2" Class="row-action-icon" />
+                                        </Button>
+                                    </Tooltip>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </ScrollArea>
+
+        <div class="network-list-footer">
+            <Button Variant="ButtonVariant.Primary"
+                    Class="btn-full"
+                    Disabled="@Store.Busy.Value"
+                    OnClick="_ => CreateConfig()">
+                <Svg Document="@ArcIcons.Plus" Class="icon-inline" />
+                <text>@Store.T("network.new")</text>
+            </Button>
+            <Button Variant="ButtonVariant.Secondary"
+                    Class="btn-full"
+                    Disabled="@Store.Busy.Value"
+                    OnClick="_ => ImportConfig()">
+                <Svg Document="@ArcIcons.Upload" Class="icon-inline" />
+                <text>@Store.T("network.import")</text>
+            </Button>
+        </div>
+    </div>
+
+    <div class="network-detail">
+        @if (string.IsNullOrEmpty(Store.SelectedInstance.Value))
+        {
+            <div class="detail-empty">
+                <EmptyState Title="@Store.T("network.noSelection")"
+                            Icon="@ArcIcons.Globe" />
+            </div>
+        }
+        else if (CanShowEditor)
+        {
+            <ConfigEditor @key="EditorKey" Store="Store" />
+        }
+        else if (Store.ShowRuntime.Value)
+        {
+            <RuntimeView @key="RuntimeKey" Store="Store" />
+        }
+        else
+        {
+            <div class="detail-empty">
+                <EmptyState Title="@Store.T("runtime.empty")"
+                            Icon="@ArcIcons.Activity" />
+            </div>
+        }
+    </div>
+
+    @if (_renameTarget.Value is { } renameTarget)
+    {
+        <PromptDialog Open="true"
+                      Title="@Store.T("common.rename")"
+                      Message="@Store.T("network.renamePrompt")"
+                      Placeholder="@Store.T("network.renamePrompt")"
+                      InitialValue="@RowName(renameTarget)"
+                      ConfirmLabel="@Store.T("common.save")"
+                      CancelLabel="@Store.T("common.cancel")"
+                      OnConfirm="ConfirmRename"
+                      OnCancel="CancelRename" />
+    }
+
+    @if (_deleteTarget.Value is { } deleteTarget)
+    {
+        <ConfirmDialog Open="true"
+                       Title="@Store.T("network.delete")"
+                       Message="@(Store.T("network.deleteConfirm") + " (" + RowName(deleteTarget) + ")")"
+                       ConfirmLabel="@Store.T("common.delete")"
+                       CancelLabel="@Store.T("common.cancel")"
+                       Destructive="true"
+                       OnConfirm="ConfirmDelete"
+                       OnCancel="CancelDelete" />
+    }
+</div>

@@ -1,0 +1,136 @@
+<div class="editor-root">
+    <ConfigDraftSync Store="Store" OnEditingConfigChanged="OnStoreEditingConfigChanged" />
+    <div class="detail-head">
+        <div class="detail-head-info">
+            <div class="detail-title-row">
+                <text class="detail-title">@HeaderDisplayName</text>
+                <Badge Variant="@HeaderStateBadgeVariant()" ShowDot="true">@Store.T("state." + HeaderStateKey())</Badge>
+            </div>
+            <text class="detail-sub">@InstanceName</text>
+        </div>
+        <div class="detail-head-actions">
+            <Button Variant="ButtonVariant.Ghost"
+                    Size="ControlSize.Small"
+                    OnClick="_ => OpenRename()">
+                <Svg Document="@ArcIcons.Pencil" Class="icon-small" />
+                <text>@Store.T("network.rename")</text>
+            </Button>
+        </div>
+    </div>
+
+    <div class="editor-body">
+        @if (!string.IsNullOrWhiteSpace(HeaderStateMessage()))
+        {
+            <Alert Tone="AlertTone.Danger"
+                   Icon="@ArcIcons.CircleAlert"
+                   Title="@Store.T("state.error")"
+                   Description="@HeaderStateMessage()" />
+        }
+        @if (_draft.Value is { } draft)
+        {
+            <Tabs Value="@_activeTab.Value"
+                  ValueChanged="v => _activeTab.Value = v"
+                  Variant="TabsVariant.Line"
+                  Class="editor-tabs">
+                <TabsList>
+                    <TabsTrigger Value="basic">@Store.T("editor.basic")</TabsTrigger>
+                    <TabsTrigger Value="advanced">@Store.T("editor.advanced")</TabsTrigger>
+                </TabsList>
+                <TabsContent Value="basic" Class="editor-tab-content">
+                    @foreach (var card in FormSchema.Basic)
+                    {
+                        <Card @key="card.TitleKey" Class="editor-card">
+                            <CardHeader>
+                                <CardTitle>@Store.T(card.TitleKey)</CardTitle>
+                            </CardHeader>
+                            <CardContent Class="editor-card-content">
+                                @foreach (var field in card.Fields)
+                                {
+                                    @(BuildField(field, draft))
+                                }
+                            </CardContent>
+                        </Card>
+                    }
+                </TabsContent>
+                <TabsContent Value="advanced" Class="editor-tab-content">
+                    @foreach (var card in FormSchema.Advanced)
+                    {
+                        <Card @key="card.TitleKey" Class="editor-card">
+                            <CardHeader>
+                                <CardTitle>@Store.T(card.TitleKey)</CardTitle>
+                            </CardHeader>
+                            <CardContent Class="editor-card-content">
+                                @foreach (var field in card.Fields)
+                                {
+                                    @(BuildField(field, draft))
+                                }
+                            </CardContent>
+                        </Card>
+                    }
+                </TabsContent>
+            </Tabs>
+        }
+        else
+        {
+            <text class="detail-sub">@Store.T("common.loading")</text>
+        }
+    </div>
+
+    <div class="editor-footer">
+        <text class="editor-hint">@Store.T("editor.autoSaveHint")</text>
+        <div class="editor-footer-actions">
+            <Button Variant="ButtonVariant.Secondary"
+                    Size="ControlSize.Small"
+                    Disabled="@Store.Busy.Value"
+                    OnClick="_ => Export()">
+                <Svg Document="@ArcIcons.Download" Class="icon-small" />
+                <text>@Store.T("editor.export")</text>
+            </Button>
+            <Button Variant="ButtonVariant.Danger"
+                    Size="ControlSize.Small"
+                    Disabled="@Store.Busy.Value"
+                    OnClick="_ => OpenReset()">
+                <Svg Document="@ArcIcons.RotateCcw" Class="icon-small" />
+                <text>@Store.T("editor.clear")</text>
+            </Button>
+        </div>
+    </div>
+
+    <Dialog Open="@_listOpen.Value" OnOpenChange="OnListOpenChanged">
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>@ActiveFieldTitle</DialogTitle>
+                <DialogDescription>@Store.T("editor.listEditorHint")</DialogDescription>
+            </DialogHeader>
+            @(BuildActiveEditor())
+            <DialogFooter>
+                <Button Variant="ButtonVariant.Secondary" OnClick="_ => CloseListEditor()">@Store.T("common.close")</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    @if (_resetOpen.Value)
+    {
+        <ConfirmDialog Open="true"
+                       Title="@Store.T("editor.clear")"
+                       Message="@Store.T("network.resetConfirm")"
+                       ConfirmLabel="@Store.T("editor.clear")"
+                       CancelLabel="@Store.T("common.cancel")"
+                       Destructive="true"
+                       OnConfirm="ConfirmReset"
+                       OnCancel="CancelReset" />
+    }
+
+    @if (_renameOpen.Value)
+    {
+        <PromptDialog Open="true"
+                      Title="@Store.T("common.rename")"
+                      Message="@Store.T("network.renamePrompt")"
+                      Placeholder="@Store.T("network.renamePrompt")"
+                      InitialValue="@HeaderDisplayName"
+                      ConfirmLabel="@Store.T("common.save")"
+                      CancelLabel="@Store.T("common.cancel")"
+                      OnConfirm="ConfirmRename"
+                      OnCancel="CancelRename" />
+    }
+</div>

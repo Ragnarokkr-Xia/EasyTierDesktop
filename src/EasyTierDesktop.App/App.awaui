@@ -1,0 +1,39 @@
+<div class="app-root">
+    <ThemeSync Store="_store" />
+    <div class="app-frame">
+        <IconRail Store="_store" />
+        <div class="app-main">
+            @if (_store.ErrorMessage.Value is { Length: > 0 } error)
+            {
+                <div class="app-error-bar">
+                    <Alert Tone="AlertTone.Danger"
+                           Icon="@ArcIcons.CircleAlert"
+                           Title="@_store.T("common.error")"
+                           Description="@error"
+                           Dismissible="true"
+                           OnDismiss="DismissError" />
+                </div>
+            }
+
+            <div class="app-content">
+                @if (_store.Page.Value == AppPage.Network)
+                {
+                    <NetworkPage Store="_store" />
+                }
+                else if (_store.Page.Value == AppPage.Logs)
+                {
+                    <LogsPage Store="_store" />
+                }
+                else if (_store.Page.Value == AppPage.ConfigServer)
+                {
+                    <ConfigServerPage Store="_store" />
+                }
+                else
+                {
+                    <SettingsPage Store="_store" />
+                }
+            </div>
+        </div>
+    </div>
+    <StatusBar Store="_store" />
+</div>

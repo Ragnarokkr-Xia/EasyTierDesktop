@@ -1,0 +1,97 @@
+<div class="list-editor">
+    <div class="list-editor-addrow">
+        <Input Class="list-add-input"
+               Value="@_newItem.Value"
+               ValueChanged="v => _newItem.Value = v"
+               Placeholder="@Placeholder" />
+        <Button Variant="ButtonVariant.Primary"
+                Size="ControlSize.Small"
+                OnClick="_ => Add()">
+            <Svg Document="@ArcIcons.Plus" Class="icon-small" />
+            <text>@Store.T("common.add")</text>
+        </Button>
+    </div>
+
+    @if (Items.Count == 0)
+    {
+        <text class="list-editor-empty">@Store.T("editor.noItems")</text>
+    }
+    else
+    {
+        @(BuildRows())
+    }
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+    public IReadOnlyList<string> Items { get; set; } = Array.Empty<string>();
+    public string Placeholder { get; set; } = "";
+    public Action<IReadOnlyList<string>>? OnChanged { get; set; }
+
+    readonly State<string> _newItem = new("");
+
+    Node BuildRows()
+    {
+        var rows = new List<Node>();
+        for (int i = 0; i < Items.Count; i++)
+        {
+            int index = i;
+            rows.Add(new Div
+            {
+                Key = "string-row-" + index,
+                Class = "list-row",
+                Children =
+                [
+                    new Text(Items[index] ?? "") { Class = "list-row-value" },
+                    new AwA.Arc.Button
+                    {
+                        Variant = ButtonVariant.Ghost,
+                        Size = ControlSize.Small,
+                        Class = "row-icon-btn",
+                        OnClick = _ => Remove(index),
+                        Children =
+                        [
+                            new Svg(ArcIcons.Trash2) { Class = "row-action-icon" },
+                        ],
+                    },
+                ],
+            });
+        }
+
+        return new Div { Class = "list-editor-rows", Children = new NodeList(rows) };
+    }
+
+    void Add()
+    {
+        var value = _newItem.Value?.Trim() ?? "";
+        if (value.Length == 0)
+        {
+            return;
+        }
+
+        var next = new List<string>(Items.Count + 1);
+        next.AddRange(Items);
+        next.Add(value);
+        _newItem.Value = "";
+        OnChanged?.Invoke(next);
+    }
+
+    void Remove(int index)
+    {
+        if (index < 0 || index >= Items.Count)
+        {
+            return;
+        }
+
+        var next = new List<string>(Items.Count - 1);
+        for (int i = 0; i < Items.Count; i++)
+        {
+            if (i != index)
+            {
+                next.Add(Items[i]);
+            }
+        }
+
+        OnChanged?.Invoke(next);
+    }
+}

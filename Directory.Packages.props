@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="AwAUI.Desktop.App" Version="0.3.3" />
+    <PackageVersion Include="AwAUI.Markup" Version="0.3.3" />
+    <PackageVersion Include="AwAUI.Headless" Version="0.3.3" />
+    <PackageVersion Include="AwAUI.DevTools" Version="0.3.3" />
+    <PackageVersion Include="AwAUI.Arc" Version="0.3.2" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageVersion Include="Tomlyn" Version="2.11.6" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+  </ItemGroup>
+</Project>

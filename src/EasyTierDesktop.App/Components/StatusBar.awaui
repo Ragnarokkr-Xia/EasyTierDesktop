@@ -1,0 +1,94 @@
+<div class="status-bar">
+    <div class="status-left">
+        <div class="status-item">
+            <div class="@ConnectionDotClass()"></div>
+            <text class="status-text">@Store.T("status.backend") @Store.T(ConnectionKey())</text>
+        </div>
+        @if (Store.SystemInfo.Value is { } info)
+        {
+            <div class="status-item">
+                <text class="status-text">@info.BackendVersion</text>
+            </div>
+            @if (!info.FfiLoaded)
+            {
+                <div class="status-item">
+                    <text class="status-text-danger">@Store.T("status.ffiUnavailable")</text>
+                </div>
+            }
+            @if (!info.Privileged)
+            {
+                <div class="status-item">
+                    <text class="status-text-warning">@Store.T("status.unprivileged")</text>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="status-right">
+        @if (Store.ConfigServer.Value is { } server)
+        {
+            <div class="status-item">
+                <div class="@ServerDotClass(server)"></div>
+                <text class="status-text">@Store.T("configServer.title") @Store.T("configServer.state." + ServerStateKey(server.State))</text>
+            </div>
+            @if (!string.IsNullOrWhiteSpace(server.LastError))
+            {
+                <Tooltip Content="@ServerWarningText(server)"
+                         Class="status-warning-tooltip"
+                         Side="Side.Top">
+                    <div class="status-item status-warning-item">
+                        <Svg Document="@ArcIcons.TriangleAlert" Class="status-warning-icon" />
+                        <text class="status-text-danger status-warning-text">@ServerWarningText(server)</text>
+                    </div>
+                </Tooltip>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+
+    string ConnectionKey() => Store.Connection.Value switch
+    {
+        ConnectionState.Connected => "status.connected",
+        ConnectionState.Connecting => "status.connecting",
+        ConnectionState.Error => "status.error",
+        _ => "status.disconnected",
+    };
+
+    string ConnectionDotClass() => Store.Connection.Value switch
+    {
+        ConnectionState.Connected => "status-dot status-dot-connected",
+        ConnectionState.Connecting => "status-dot status-dot-connecting",
+        ConnectionState.Error => "status-dot status-dot-error",
+        _ => "status-dot status-dot-disconnected",
+    };
+
+    static string ServerStateKey(ConfigServerState state) => state switch
+    {
+        ConfigServerState.Starting => "starting",
+        ConfigServerState.Connecting => "connecting",
+        ConfigServerState.Connected => "connected",
+        ConfigServerState.Stopping => "stopping",
+        _ => "disconnected",
+    };
+
+    string ServerWarningText(ConfigServerStatus server) =>
+        Store.T("configServer.warning") + ": " + server.LastError;
+
+    string ServerDotClass(ConfigServerStatus server)
+    {
+        if (!string.IsNullOrWhiteSpace(server.LastError))
+        {
+            return "status-dot status-dot-error";
+        }
+
+        return server.State switch
+        {
+            ConfigServerState.Connected => "status-dot status-dot-connected",
+            ConfigServerState.Starting or ConfigServerState.Connecting or ConfigServerState.Stopping => "status-dot status-dot-connecting",
+            _ => "status-dot status-dot-disconnected",
+        };
+    }
+}

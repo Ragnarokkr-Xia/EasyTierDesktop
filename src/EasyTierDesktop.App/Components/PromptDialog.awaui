@@ -1,0 +1,53 @@
+<Dialog Open="@Open" OnOpenChange="OnOpenChanged">
+    <DialogContent>
+        <DialogHeader>
+            <DialogTitle>@Title</DialogTitle>
+            <DialogDescription>@Message</DialogDescription>
+        </DialogHeader>
+        <div class="dialog-stack">
+            <Input Value="@_value.Value"
+                   ValueChanged="v => _value.Value = v"
+                   Placeholder="@Placeholder" />
+        </div>
+        <DialogFooter>
+            <Button Variant="ButtonVariant.Secondary" OnClick="_ => OnCancel?.Invoke()">@CancelLabel</Button>
+            <Button Variant="ButtonVariant.Primary" OnClick="_ => Confirm()">@ConfirmLabel</Button>
+        </DialogFooter>
+    </DialogContent>
+</Dialog>
+
+@code {
+    public bool Open { get; set; }
+    public string Title { get; set; } = "";
+    public string Message { get; set; } = "";
+    public string Placeholder { get; set; } = "";
+    public string InitialValue { get; set; } = "";
+    public string ConfirmLabel { get; set; } = "";
+    public string CancelLabel { get; set; } = "";
+    public Action<string>? OnConfirm { get; set; }
+    public Action? OnCancel { get; set; }
+
+    readonly State<string> _value = new("");
+
+    protected override void OnMount()
+    {
+        _value.Value = InitialValue ?? "";
+    }
+
+    void OnOpenChanged(bool open)
+    {
+        if (open)
+        {
+            _value.Value = InitialValue ?? "";
+        }
+        else
+        {
+            OnCancel?.Invoke();
+        }
+    }
+
+    void Confirm()
+    {
+        OnConfirm?.Invoke(_value.Value ?? "");
+    }
+}

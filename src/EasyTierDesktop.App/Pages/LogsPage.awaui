@@ -1,0 +1,145 @@
+<div class="page-root logs-page">
+    <div class="page-header">
+        <div class="page-heading">
+            <text class="page-title">@Store.T("logs.title")</text>
+            <text class="page-subtitle">@CountText</text>
+        </div>
+        <div class="page-header-actions">
+            <Button Variant="ButtonVariant.Danger"
+                    Size="ControlSize.Small"
+                    Disabled="@(Store.Busy.Value || Store.LogTotalCount.Value == 0)"
+                    OnClick="_ => ClearLogs()">
+                <Svg Document="@ArcIcons.Trash2" Class="icon-small" />
+                <text>@Store.T("logs.clear")</text>
+            </Button>
+        </div>
+    </div>
+
+    <div class="logs-toolbar">
+        <ChipGroup Options="@FilterOptions"
+                   Value="@Store.LogFilter.Value"
+                   ValueChanged="OnFilterChanged" />
+    </div>
+
+    <Card Class="logs-card">
+        <CardContent Class="logs-card-content">
+            @if (Store.Logs.Value.Count == 0)
+            {
+                <div class="logs-empty">
+                    <EmptyState Title="@Store.T("logs.empty")"
+                                Icon="@ArcIcons.FileText" />
+                </div>
+            }
+            else
+            {
+                <div class="log-grid log-header-row">
+                    <text class="log-column-label">@Store.T("logs.column.level")</text>
+                    <text class="log-column-label">@Store.T("logs.column.time")</text>
+                    <text class="log-column-label">@Store.T("logs.column.source")</text>
+                    <text class="log-column-label">@Store.T("logs.column.message")</text>
+                </div>
+                <ScrollArea Class="logs-scroll" Orientation="ScrollOrientation.Vertical">
+                    <div class="logs-list">
+                        @foreach (var entry in Store.Logs.Value)
+                        {
+                            <div @key="EntryKey(entry)" class="log-grid log-row">
+                                <div class="log-cell-level">
+                                    <Badge Variant="@LevelVariant(entry.Level)">@Store.T("logs.level." + LevelKey(entry.Level))</Badge>
+                                </div>
+                                <text class="log-time">@FormatTime(entry.Timestamp)</text>
+                                <text class="log-source">@(string.IsNullOrWhiteSpace(entry.Source) ? "--" : entry.Source)</text>
+                                <text class="log-message">@entry.Message</text>
+                            </div>
+                        }
+                    </div>
+                </ScrollArea>
+            }
+        </CardContent>
+    </Card>
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+
+    IReadOnlyList<ChipOption> FilterOptions =>
+    [
+        new ChipOption("all", Store.T("logs.filter.all")),
+        new ChipOption("info", Store.T("logs.filter.info")),
+        new ChipOption("warning", Store.T("logs.filter.warning")),
+        new ChipOption("error", Store.T("logs.filter.error")),
+    ];
+
+    string CountText
+    {
+        get
+        {
+            var max = Store.Settings.Value?.MaxLogEntries ?? 200;
+            return string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                Store.T("logs.count"),
+                Store.LogTotalCount.Value,
+                max);
+        }
+    }
+
+    static string EntryKey(EasyTierDesktop.Contracts.Dto.AppLogEntry entry) =>
+        entry.Id + ":" + entry.Timestamp.UtcTicks + ":" + entry.Level + ":" + entry.Message;
+
+    static string LevelKey(LogLevel level) => level switch
+    {
+        LogLevel.Warning => "warning",
+        LogLevel.Error => "error",
+        _ => "info",
+    };
+
+    static BadgeVariant LevelVariant(LogLevel level) => level switch
+    {
+        LogLevel.Warning => BadgeVariant.Warning,
+        LogLevel.Error => BadgeVariant.Danger,
+        _ => BadgeVariant.Secondary,
+    };
+
+    static string FormatTime(DateTimeOffset timestamp) =>
+        timestamp.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+
+    void OnFilterChanged(string? value)
+    {
+        var next = string.IsNullOrWhiteSpace(value) ? "all" : value;
+        Store.LogFilter.Value = next;
+        _ = RefreshAsync();
+    }
+
+    async Task RefreshAsync()
+    {
+        try
+        {
+            await Store.RefreshLogsAsync();
+        }
+        catch (Exception ex)
+        {
+            Store.ErrorMessage.Value = string.IsNullOrWhiteSpace(ex.Message) ? Store.T("error.generic") : ex.Message;
+        }
+    }
+
+    void ClearLogs()
+    {
+        _ = ClearLogsAsync();
+    }
+
+    async Task ClearLogsAsync()
+    {
+        if (Store.Busy.Value)
+        {
+            return;
+        }
+
+        try
+        {
+            await Store.ClearLogsAsync();
+        }
+        catch (Exception ex)
+        {
+            Store.ErrorMessage.Value = string.IsNullOrWhiteSpace(ex.Message) ? Store.T("error.generic") : ex.Message;
+        }
+    }
+}

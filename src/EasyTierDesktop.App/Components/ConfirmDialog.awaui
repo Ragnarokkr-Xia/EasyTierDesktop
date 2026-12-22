@@ -1,0 +1,31 @@
+<Dialog Open="@Open" OnOpenChange="OnOpenChanged">
+    <DialogContent>
+        <DialogHeader>
+            <DialogTitle>@Title</DialogTitle>
+            <DialogDescription>@Message</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+            <Button Variant="ButtonVariant.Secondary" OnClick="_ => OnCancel?.Invoke()">@CancelLabel</Button>
+            <Button Variant="@(Destructive ? ButtonVariant.Danger : ButtonVariant.Primary)" OnClick="_ => OnConfirm?.Invoke()">@ConfirmLabel</Button>
+        </DialogFooter>
+    </DialogContent>
+</Dialog>
+
+@code {
+    public bool Open { get; set; }
+    public string Title { get; set; } = "";
+    public string Message { get; set; } = "";
+    public string ConfirmLabel { get; set; } = "";
+    public string CancelLabel { get; set; } = "";
+    public bool Destructive { get; set; } = true;
+    public Action? OnConfirm { get; set; }
+    public Action? OnCancel { get; set; }
+
+    void OnOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            OnCancel?.Invoke();
+        }
+    }
+}
