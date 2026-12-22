@@ -36,6 +36,27 @@
                     }
 
                     <div class="runtime-section-head">
+                        <text class="runtime-section-title">@Store.T("runtime.listeners") (@snapshot.Listeners.Count)</text>
+                    </div>
+
+                    @if (snapshot.Listeners.Count == 0)
+                    {
+                        <text class="runtime-listeners-empty">@Store.T("runtime.noListeners")</text>
+                    }
+                    else
+                    {
+                        <div class="listeners-list">
+                            @foreach (var listener in snapshot.Listeners)
+                            {
+                                <div @key="listener" class="listener-row">
+                                    <Svg Document="@ArcIcons.Server" Class="listener-icon" />
+                                    <text class="listener-url">@listener</text>
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <div class="runtime-section-head">
                         <text class="runtime-section-title">@Store.T("runtime.nodes") (@snapshot.Nodes.Count)</text>
                     </div>
 

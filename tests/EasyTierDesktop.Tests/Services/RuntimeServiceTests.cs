@@ -554,6 +554,7 @@ public class RuntimeServiceTests
 
         Assert.Equal(1, f.Ffi.CollectCalls);
         Assert.Equal(RunState.Running, snapshot.State);
+        Assert.Equal(new[] { "tcp://0.0.0.0:11010" }, snapshot.Listeners.ToArray());
         Assert.Equal(3, snapshot.Nodes.Count);
         Assert.Contains(snapshot.Nodes, n => n.IsLocal && n.ConnectionType == NodeConnectionType.Local);
         Assert.Contains(snapshot.Nodes, n => n.IsPublicServer && n.ConnectionType == NodeConnectionType.Server);

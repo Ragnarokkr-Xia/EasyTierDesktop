@@ -53,6 +53,7 @@ public sealed class RuntimeSnapshot
     public string InstanceName { get; set; } = "";
     public RunState State { get; set; } = RunState.Stopped;
     public string? StateMessage { get; set; }
+    public List<string> Listeners { get; set; } = new();
     public List<NodeInfo> Nodes { get; set; } = new();
     public List<RuntimeLogLine> Logs { get; set; } = new();
 }

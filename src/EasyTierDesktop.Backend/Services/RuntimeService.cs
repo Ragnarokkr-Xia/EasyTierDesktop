@@ -616,12 +616,16 @@ public sealed class RuntimeService
         var nodes = infoJson is null
             ? new List<NodeInfo>()
             : RuntimeParsing.ParseNodes(infoJson, hideServerNodes).ToList();
+        var listeners = infoJson is null
+            ? new List<string>()
+            : RuntimeParsing.ParseListeners(infoJson).ToList();
 
         return new RuntimeSnapshot
         {
             InstanceName = instanceName,
             State = state,
             StateMessage = stateMessage,
+            Listeners = listeners,
             Nodes = nodes,
             Logs = logs,
         };

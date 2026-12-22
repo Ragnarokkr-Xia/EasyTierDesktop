@@ -238,6 +238,37 @@ public class RuntimeParsingTests
     }
 
     [Fact]
+    public void ParseListeners_ExtractsUrlsFromMyNodeInfo()
+    {
+        var listeners = RuntimeParsing.ParseListeners(SampleRunningInfo);
+        Assert.Equal(new[] { "tcp://0.0.0.0:11010", "udp://0.0.0.0:11010" }, listeners.ToArray());
+    }
+
+    [Fact]
+    public void ParseListeners_HandlesStringEntries_Deduplicates_AndToleratesMissingOrMalformed()
+    {
+        const string json = """
+            {
+              "my_node_info": {
+                "listeners": [
+                  { "url": " tcp://0.0.0.0:11010 " },
+                  "udp://0.0.0.0:11010",
+                  { "url": "TCP://0.0.0.0:11010" },
+                  { "url": "" },
+                  null
+                ]
+              }
+            }
+            """;
+
+        var listeners = RuntimeParsing.ParseListeners(json);
+        Assert.Equal(new[] { "tcp://0.0.0.0:11010", "udp://0.0.0.0:11010" }, listeners.ToArray());
+        Assert.Empty(RuntimeParsing.ParseListeners("""{"my_node_info":{"hostname":"x"}}"""));
+        Assert.Empty(RuntimeParsing.ParseListeners("{not-json"));
+        Assert.Empty(RuntimeParsing.ParseListeners(""));
+    }
+
+    [Fact]
     public void ParseState_Running_True_And_Error_Message_Precedence()
     {
         var running = RuntimeParsing.ParseState("""{"running":true,"error_msg":""}""");

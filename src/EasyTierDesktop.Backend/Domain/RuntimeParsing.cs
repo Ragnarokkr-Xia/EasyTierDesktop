@@ -196,6 +196,62 @@ public static class RuntimeParsing
         }
     }
 
+    public static IReadOnlyList<string> ParseListeners(string runningInfoJson)
+    {
+        if (string.IsNullOrWhiteSpace(runningInfoJson))
+        {
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(runningInfoJson, DocumentOptions);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return Array.Empty<string>();
+            }
+
+            var myNodeInfo = GetProperty(root, "my_node_info");
+            if (myNodeInfo is not { ValueKind: JsonValueKind.Object } myInfo ||
+                !myInfo.TryGetProperty("listeners", out var listeners) ||
+                listeners.ValueKind != JsonValueKind.Array)
+            {
+                return Array.Empty<string>();
+            }
+
+            var result = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var listener in listeners.EnumerateArray())
+            {
+                string url;
+                if (listener.ValueKind == JsonValueKind.Object)
+                {
+                    url = ReadString(GetProperty(listener, "url")).Trim();
+                }
+                else if (listener.ValueKind == JsonValueKind.String)
+                {
+                    url = (listener.GetString() ?? "").Trim();
+                }
+                else
+                {
+                    continue;
+                }
+
+                if (url.Length > 0 && seen.Add(url))
+                {
+                    result.Add(url);
+                }
+            }
+
+            return result;
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<string>();
+        }
+    }
+
     public static IReadOnlyList<RuntimeLogLine> ParseLogs(string runningInfoJson)
     {
         if (string.IsNullOrWhiteSpace(runningInfoJson))
