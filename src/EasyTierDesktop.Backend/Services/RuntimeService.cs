@@ -619,6 +619,9 @@ public sealed class RuntimeService
         var listeners = infoJson is null
             ? new List<string>()
             : RuntimeParsing.ParseListeners(infoJson).ToList();
+        var proxyCidrs = infoJson is null
+            ? new List<string>()
+            : RuntimeParsing.ParseProxyCidrs(infoJson).ToList();
 
         return new RuntimeSnapshot
         {
@@ -626,6 +629,7 @@ public sealed class RuntimeService
             State = state,
             StateMessage = stateMessage,
             Listeners = listeners,
+            ProxyCidrs = proxyCidrs,
             Nodes = nodes,
             Logs = logs,
         };

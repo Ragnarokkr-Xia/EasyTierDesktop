@@ -29,6 +29,7 @@ public class RuntimeParsingTests
               "hostname": "local-host",
               "ipv4_addr": { "address": { "addr": 3232235777 } },
               "path_latency": 0,
+              "proxy_cidrs": [ "192.168.10.0/24", "10.20.0.0/16" ],
               "feature_flag": { "is_public_server": false }
             },
             {
@@ -242,6 +243,36 @@ public class RuntimeParsingTests
     {
         var listeners = RuntimeParsing.ParseListeners(SampleRunningInfo);
         Assert.Equal(new[] { "tcp://0.0.0.0:11010", "udp://0.0.0.0:11010" }, listeners.ToArray());
+    }
+
+    [Fact]
+    public void ParseProxyCidrs_ExtractsFromSelfRoute()
+    {
+        var cidrs = RuntimeParsing.ParseProxyCidrs(SampleRunningInfo);
+        Assert.Equal(new[] { "192.168.10.0/24", "10.20.0.0/16" }, cidrs.ToArray());
+    }
+
+    [Fact]
+    public void ParseProxyCidrs_SupportsMyNodeInfoFallback_Objects_AndToleratesInvalidData()
+    {
+        const string json = """
+            {
+              "my_node_info": {
+                "peer_id": 1001,
+                "proxy_cidrs": [ "192.168.10.0/24", { "cidr": "10.20.0.0/16" }, "192.168.10.0/24", "" ]
+              },
+              "routes": [
+                { "peer_id": 1002, "proxy_cidrs": [ "172.16.0.0/16" ] },
+                { "peer_id": 1001, "proxy_cidrs": [ "192.168.10.0/24", "192.168.30.0/24" ] }
+              ]
+            }
+            """;
+
+        var cidrs = RuntimeParsing.ParseProxyCidrs(json);
+        Assert.Equal(new[] { "192.168.10.0/24", "10.20.0.0/16", "192.168.30.0/24" }, cidrs.ToArray());
+        Assert.Empty(RuntimeParsing.ParseProxyCidrs("""{"my_node_info":{"peer_id":1001},"routes":[{"peer_id":1002,"proxy_cidrs":["10.0.0.0/8"]}]}"""));
+        Assert.Empty(RuntimeParsing.ParseProxyCidrs("{not-json"));
+        Assert.Empty(RuntimeParsing.ParseProxyCidrs(""));
     }
 
     [Fact]

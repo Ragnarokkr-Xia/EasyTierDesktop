@@ -85,7 +85,7 @@ public class RuntimeServiceTests
             "listeners": [ { "url": "tcp://0.0.0.0:11010" } ]
           },
           "routes": [
-            { "peer_id": 1001, "hostname": "local-host", "ipv4_addr": { "address": { "addr": 3232235777 } }, "path_latency": 0, "feature_flag": { "is_public_server": false } },
+            { "peer_id": 1001, "hostname": "local-host", "ipv4_addr": { "address": { "addr": 3232235777 } }, "path_latency": 0, "proxy_cidrs": [ "192.168.10.0/24" ], "feature_flag": { "is_public_server": false } },
             { "peer_id": 1002, "hostname": "p2p-host", "ipv4_addr": { "address": { "addr": 3232235778 } }, "path_latency": 150, "feature_flag": { "is_public_server": false } },
             { "peer_id": 1004, "hostname": "server-host", "ipv4_addr": { "address": { "addr": 3232235780 } }, "path_latency": 10, "feature_flag": { "is_public_server": true } }
           ],
@@ -555,6 +555,7 @@ public class RuntimeServiceTests
         Assert.Equal(1, f.Ffi.CollectCalls);
         Assert.Equal(RunState.Running, snapshot.State);
         Assert.Equal(new[] { "tcp://0.0.0.0:11010" }, snapshot.Listeners.ToArray());
+        Assert.Equal(new[] { "192.168.10.0/24" }, snapshot.ProxyCidrs.ToArray());
         Assert.Equal(3, snapshot.Nodes.Count);
         Assert.Contains(snapshot.Nodes, n => n.IsLocal && n.ConnectionType == NodeConnectionType.Local);
         Assert.Contains(snapshot.Nodes, n => n.IsPublicServer && n.ConnectionType == NodeConnectionType.Server);

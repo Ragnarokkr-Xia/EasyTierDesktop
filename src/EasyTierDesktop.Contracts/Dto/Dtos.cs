@@ -54,6 +54,7 @@ public sealed class RuntimeSnapshot
     public RunState State { get; set; } = RunState.Stopped;
     public string? StateMessage { get; set; }
     public List<string> Listeners { get; set; } = new();
+    public List<string> ProxyCidrs { get; set; } = new();
     public List<NodeInfo> Nodes { get; set; } = new();
     public List<RuntimeLogLine> Logs { get; set; } = new();
 }

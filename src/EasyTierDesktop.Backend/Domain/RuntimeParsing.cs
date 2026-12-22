@@ -252,6 +252,88 @@ public static class RuntimeParsing
         }
     }
 
+    public static IReadOnlyList<string> ParseProxyCidrs(string runningInfoJson)
+    {
+        if (string.IsNullOrWhiteSpace(runningInfoJson))
+        {
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(runningInfoJson, DocumentOptions);
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return Array.Empty<string>();
+            }
+
+            var result = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var myNodeInfo = GetProperty(root, "my_node_info");
+            long? myPeerId = null;
+            if (myNodeInfo is { ValueKind: JsonValueKind.Object } myInfo)
+            {
+                var myPeerIdElement = GetProperty(myInfo, "peer_id");
+                if (myPeerIdElement is not null)
+                {
+                    myPeerId = ReadLong(myPeerIdElement);
+                }
+
+                AddProxyCidrs(GetProperty(myInfo, "proxy_cidrs"), result, seen);
+            }
+
+            if (myPeerId is not null &&
+                root.TryGetProperty("routes", out var routes) &&
+                routes.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var route in routes.EnumerateArray())
+                {
+                    if (route.ValueKind != JsonValueKind.Object)
+                    {
+                        continue;
+                    }
+
+                    var routePeerIdElement = GetProperty(route, "peer_id");
+                    if (routePeerIdElement is null || ReadLong(routePeerIdElement) != myPeerId.Value)
+                    {
+                        continue;
+                    }
+
+                    AddProxyCidrs(GetProperty(route, "proxy_cidrs"), result, seen);
+                }
+            }
+
+            return result;
+        }
+        catch (JsonException)
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    private static void AddProxyCidrs(JsonElement? element, List<string> result, HashSet<string> seen)
+    {
+        if (element is not { ValueKind: JsonValueKind.Array } array)
+        {
+            return;
+        }
+
+        foreach (var item in array.EnumerateArray())
+        {
+            var cidr = item.ValueKind switch
+            {
+                JsonValueKind.String => (item.GetString() ?? "").Trim(),
+                JsonValueKind.Object => ReadString(GetProperty(item, "cidr")).Trim(),
+                _ => "",
+            };
+            if (cidr.Length > 0 && seen.Add(cidr))
+            {
+                result.Add(cidr);
+            }
+        }
+    }
+
     public static IReadOnlyList<RuntimeLogLine> ParseLogs(string runningInfoJson)
     {
         if (string.IsNullOrWhiteSpace(runningInfoJson))
