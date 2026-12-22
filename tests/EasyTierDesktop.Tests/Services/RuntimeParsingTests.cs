@@ -37,6 +37,7 @@ public class RuntimeParsingTests
               "hostname": "p2p-host",
               "ipv4_addr": { "address": { "addr": 3232235778 } },
               "path_latency": 150,
+              "proxy_cidrs": [ "10.30.0.0/16" ],
               "feature_flag": { "is_public_server": false }
             },
             {
@@ -103,6 +104,7 @@ public class RuntimeParsingTests
         Assert.Equal("TCP,UDP", local.Protocol);
         Assert.Equal(NodeConnectionType.Local, local.ConnectionType);
         Assert.Equal(0, local.LatencyMs);
+        Assert.Equal(new[] { "192.168.10.0/24", "10.20.0.0/16" }, local.ProxyCidrs.ToArray());
         Assert.False(local.IsPublicServer);
 
         var p2p = nodes.Single(n => n.Hostname == "p2p-host");
@@ -110,6 +112,7 @@ public class RuntimeParsingTests
         Assert.Equal(NodeConnectionType.P2P, p2p.ConnectionType);
         Assert.Equal(45, p2p.LatencyMs);
         Assert.Equal("TCP,UDP", p2p.Protocol);
+        Assert.Equal(new[] { "10.30.0.0/16" }, p2p.ProxyCidrs.ToArray());
         Assert.False(p2p.IsLocal);
         Assert.False(p2p.IsPublicServer);
 

@@ -100,6 +100,7 @@ public static class RuntimeParsing
             }
 
             var result = new List<NodeInfo>();
+            NodeInfo? localNode = null;
             var myNodeInfo = GetProperty(root, "my_node_info");
             var hasMyPeerId = false;
             var myPeerId = 0L;
@@ -112,7 +113,16 @@ public static class RuntimeParsing
                     myPeerId = ReadLong(myPeerIdElement);
                 }
 
-                result.Add(ParseLocalNode(myInfo));
+                localNode = ParseLocalNode(myInfo);
+                foreach (var cidr in ReadProxyCidrList(GetProperty(myInfo, "proxy_cidrs")))
+                {
+                    if (!localNode.ProxyCidrs.Contains(cidr, StringComparer.OrdinalIgnoreCase))
+                    {
+                        localNode.ProxyCidrs.Add(cidr);
+                    }
+                }
+
+                result.Add(localNode);
             }
 
             if (hasRoutes)
@@ -127,6 +137,17 @@ public static class RuntimeParsing
                     var peerId = ReadLong(GetProperty(route, "peer_id"));
                     if (hasMyPeerId && peerId == myPeerId)
                     {
+                        if (localNode is not null)
+                        {
+                            foreach (var cidr in ReadProxyCidrList(GetProperty(route, "proxy_cidrs")))
+                            {
+                                if (!localNode.ProxyCidrs.Contains(cidr, StringComparer.OrdinalIgnoreCase))
+                                {
+                                    localNode.ProxyCidrs.Add(cidr);
+                                }
+                            }
+                        }
+
                         continue;
                     }
 
@@ -182,6 +203,7 @@ public static class RuntimeParsing
                         ConnectionType = connectionType,
                         LatencyMs = latencyMs,
                         Protocol = protocol,
+                        ProxyCidrs = ReadProxyCidrList(GetProperty(route, "proxy_cidrs")),
                         IsPublicServer = isPublicServer,
                         IsLocal = false,
                     });
@@ -269,7 +291,6 @@ public static class RuntimeParsing
             }
 
             var result = new List<string>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var myNodeInfo = GetProperty(root, "my_node_info");
             long? myPeerId = null;
             if (myNodeInfo is { ValueKind: JsonValueKind.Object } myInfo)
@@ -280,7 +301,7 @@ public static class RuntimeParsing
                     myPeerId = ReadLong(myPeerIdElement);
                 }
 
-                AddProxyCidrs(GetProperty(myInfo, "proxy_cidrs"), result, seen);
+                AddRange(ReadProxyCidrList(GetProperty(myInfo, "proxy_cidrs")));
             }
 
             if (myPeerId is not null &&
@@ -300,11 +321,22 @@ public static class RuntimeParsing
                         continue;
                     }
 
-                    AddProxyCidrs(GetProperty(route, "proxy_cidrs"), result, seen);
+                    AddRange(ReadProxyCidrList(GetProperty(route, "proxy_cidrs")));
                 }
             }
 
             return result;
+
+            void AddRange(IEnumerable<string> cidrs)
+            {
+                foreach (var cidr in cidrs)
+                {
+                    if (!result.Contains(cidr, StringComparer.OrdinalIgnoreCase))
+                    {
+                        result.Add(cidr);
+                    }
+                }
+            }
         }
         catch (JsonException)
         {
@@ -312,11 +344,12 @@ public static class RuntimeParsing
         }
     }
 
-    private static void AddProxyCidrs(JsonElement? element, List<string> result, HashSet<string> seen)
+    private static List<string> ReadProxyCidrList(JsonElement? element)
     {
+        var result = new List<string>();
         if (element is not { ValueKind: JsonValueKind.Array } array)
         {
-            return;
+            return result;
         }
 
         foreach (var item in array.EnumerateArray())
@@ -327,11 +360,13 @@ public static class RuntimeParsing
                 JsonValueKind.Object => ReadString(GetProperty(item, "cidr")).Trim(),
                 _ => "",
             };
-            if (cidr.Length > 0 && seen.Add(cidr))
+            if (cidr.Length > 0 && !result.Contains(cidr, StringComparer.OrdinalIgnoreCase))
             {
                 result.Add(cidr);
             }
         }
+
+        return result;
     }
 
     public static IReadOnlyList<RuntimeLogLine> ParseLogs(string runningInfoJson)

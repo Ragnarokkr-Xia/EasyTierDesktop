@@ -37,6 +37,7 @@ public sealed class NodeInfo
     public NodeConnectionType ConnectionType { get; set; } = NodeConnectionType.Local;
     public int? LatencyMs { get; set; }
     public string Protocol { get; set; } = "";
+    public List<string> ProxyCidrs { get; set; } = new();
     public bool IsPublicServer { get; set; }
     public bool IsLocal { get; set; }
 }

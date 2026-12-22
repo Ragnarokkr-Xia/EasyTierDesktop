@@ -277,20 +277,27 @@
         }
 
         var latencyText = node.LatencyMs is int latency ? $"{latency} ms" : "--";
+        var metaChildren = new List<Node>
+        {
+            new Text(Store.T("runtime.ip")) { Class = "node-meta-label" },
+            new Text(string.IsNullOrWhiteSpace(node.Ip) ? "--" : node.Ip) { Class = "node-meta-value" },
+            new Text(Store.T("runtime.hostname")) { Class = "node-meta-label" },
+            new Text(string.IsNullOrWhiteSpace(node.Hostname) ? "--" : node.Hostname) { Class = "node-meta-value" },
+            new Text(Store.T("runtime.latency")) { Class = "node-meta-label" },
+            new Text(latencyText) { Class = "node-meta-value" },
+            new Text(Store.T("runtime.protocol")) { Class = "node-meta-label" },
+            new Text(string.IsNullOrWhiteSpace(node.Protocol) ? "--" : node.Protocol) { Class = "node-meta-value" },
+        };
+        if (node.ProxyCidrs.Count > 0)
+        {
+            metaChildren.Add(new Text(Store.T("runtime.proxyCidrs")) { Class = "node-meta-label" });
+            metaChildren.Add(new Text(string.Join(", ", node.ProxyCidrs)) { Class = "node-meta-value" });
+        }
+
         var meta = new Div
         {
             Class = "node-meta",
-            Children =
-            [
-                new Text(Store.T("runtime.ip")) { Class = "node-meta-label" },
-                new Text(string.IsNullOrWhiteSpace(node.Ip) ? "--" : node.Ip) { Class = "node-meta-value" },
-                new Text(Store.T("runtime.hostname")) { Class = "node-meta-label" },
-                new Text(string.IsNullOrWhiteSpace(node.Hostname) ? "--" : node.Hostname) { Class = "node-meta-value" },
-                new Text(Store.T("runtime.latency")) { Class = "node-meta-label" },
-                new Text(latencyText) { Class = "node-meta-value" },
-                new Text(Store.T("runtime.protocol")) { Class = "node-meta-label" },
-                new Text(string.IsNullOrWhiteSpace(node.Protocol) ? "--" : node.Protocol) { Class = "node-meta-value" },
-            ],
+            Children = new NodeList(metaChildren),
         };
 
         return new Card
