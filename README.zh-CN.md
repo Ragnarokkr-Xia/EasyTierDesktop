@@ -175,11 +175,15 @@ systemctl --user disable --now easytier-desktop-backend.service
 
 #### 以系统服务运行后端（Linux，支持 TUN）
 
-需要真实 TUN 创建时，可使用 `scripts/easytier-desktop-backend.system.service` 将后端安装为 `/opt/EasyTierDesktop` 下的系统服务。示例以非特权 `easytier:easytier` 用户/组运行，并设置 `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` 与 `CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW`（非 root 用户/组创建 TUN 设备和管理路由所必需；如果改为 `User=root` 可删除这两行）。它使用 systemd 管理的 `StateDirectory=easytier-desktop`（`/var/lib/easytier-desktop`，`0700`），并在 `/tmp/easytier-desktop` 下创建 socket 目录（`0770`，属主 `easytier:easytier`），监听 `/tmp/easytier-desktop/backend.sock`，socket 权限为 `0660`。将桌面用户加入 `easytier` 组并重新登录（或调整 `Group` 为你的管理组）后即可连接。
+需要真实 TUN 创建时，可使用 `scripts/easytier-desktop-backend.system.service` 将后端安装为 `/opt/EasyTierDesktop` 下的系统服务。示例以 `easytier:easytier` 用户/组运行，并设置 `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` 与 `CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW`（非 root 用户/组创建 TUN 设备和管理路由所必需；如果改为 `User=root` 可删除这两行）。如果不存在 `easytier` 系统用户/组，请先创建，例如 `sudo useradd --system --user-group --home-dir /var/lib/easytier-desktop --shell /usr/sbin/nologin easytier`。该 unit 使用 systemd 管理的 `StateDirectory=easytier-desktop`（`/var/lib/easytier-desktop`，`0700`），后端在 `/tmp/easytier-desktop` 下创建 socket 目录（`0770`，属主 `easytier:easytier`），监听 `/tmp/easytier-desktop/backend.sock`，socket 权限为 `0660`。将桌面用户加入 `easytier` 组并重新登录（或调整 `Group` 为你的管理组）后即可连接。
+
+发布 Release 并安装：
 
 ```bash
+dotnet publish src/EasyTierDesktop.Backend/EasyTierDesktop.Backend.csproj -c Release -o publish
+dotnet publish src/EasyTierDesktop.App/EasyTierDesktop.App.csproj -c Release -o publish
 sudo install -d -m 0755 /opt/EasyTierDesktop
-sudo cp -a <已发布的Release目录>/. /opt/EasyTierDesktop/
+sudo cp -a publish/. /opt/EasyTierDesktop/
 sudo chown -R root:root /opt/EasyTierDesktop
 sudo install -m 0644 scripts/easytier-desktop-backend.system.service /etc/systemd/system/easytier-desktop-backend.service
 sudo systemctl daemon-reload
@@ -192,11 +196,11 @@ sudo systemctl enable --now easytier-desktop-backend.service
 EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/EasyTierDesktop.App
 ```
 
-后端会以 `privileged = true` 运行；配置组内的用户可以通过 socket 操作它。请保护该组，因为获得该组权限即可控制特权后端。
+`CAP_NET_ADMIN`/`CAP_NET_RAW` capabilities 使后端无需以 UID 0 运行即可完成真实 TUN 和网络操作。注意：`system.hello` 中的 `privileged` 标志（以及 UI 的未提权警告）仍按 UID 0/Administrator 判断，因此这个非 root 服务会报告 `privileged = false` 并可能显示警告，尽管其 capabilities 实际生效。配置了 `easytier` 组的用户可以通过 socket 操作后端；请保护该组，因为获得该组权限即可控制该特权后端。
 
 ## 权限与 TUN
 
-- 创建真实 TUN 设备需要 **Linux 上的 root** 或 **Windows 上的 Administrator**（macOS 还需要合适的驱动/权限）。
+- 创建真实 TUN 设备需要 **Linux 上的 root**（或 `CAP_NET_ADMIN`/`CAP_NET_RAW` capabilities）、**Windows 上的 Administrator**，或 macOS 上合适的驱动/权限。
 - 由非特权 GUI 自动启动的后端以用户权限运行。它仍然可以管理本地配置、持久化日志/设置、调用 FFI 管理 API、连接/断开配置服务端，以及运行配置了 `no_tun = true` 的网络。
 - 在非特权后端上启动需要 TUN 的实例会因 EasyTier FFI 错误而失败；实例进入 Error 状态，在编辑器中显示错误徽章/消息，可编辑修正配置，也可从行操作重试或停止。
 - `system.hello` 会报告后端的 `privileged` 标志；设置页会显示该状态，状态栏在后端非特权时显示警告。真实 TUN 需要你自行以提权方式启动后端（例如 Linux 上使用 `sudo`），并通过 `EASYTIER_DESKTOP_SOCKET`/默认 socket 让应用连接它。

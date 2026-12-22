@@ -175,11 +175,15 @@ If a backend is already running (for example started detached by the app), stop 
 
 #### Run the backend as a system service (Linux, TUN support)
 
-When you need real TUN creation, install the backend as a system service under `/opt/EasyTierDesktop` using `scripts/easytier-desktop-backend.system.service`. The example runs as the unprivileged `easytier:easytier` user/group with `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` and `CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW` (required for a non-root user/group to create TUN devices and manage routes; remove these lines if you switch to `User=root`). It uses systemd-managed `StateDirectory=easytier-desktop` (`/var/lib/easytier-desktop`, `0700`) and creates its socket directory under `/tmp/easytier-desktop` (`0770`, owned by `easytier:easytier`), listening on `/tmp/easytier-desktop/backend.sock` with a `0660` socket. Add desktop users to the `easytier` group and re-login (or adjust `Group` to your admin group) so they can connect.
+When you need real TUN creation, install the backend as a system service under `/opt/EasyTierDesktop` using `scripts/easytier-desktop-backend.system.service`. The example runs as the `easytier:easytier` user/group with `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` and `CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW` (required for a non-root user/group to create TUN devices and manage routes; remove these lines if you switch to `User=root`). Create the `easytier` system user/group first if it does not exist, for example `sudo useradd --system --user-group --home-dir /var/lib/easytier-desktop --shell /usr/sbin/nologin easytier`. The unit uses systemd-managed `StateDirectory=easytier-desktop` (`/var/lib/easytier-desktop`, `0700`) and the backend creates its socket directory under `/tmp/easytier-desktop` (`0770`, owned by `easytier:easytier`), listening on `/tmp/easytier-desktop/backend.sock` with a `0660` socket. Add desktop users to the `easytier` group and re-login (or adjust `Group` to your admin group) so they can connect.
+
+Publish a Release build and install it:
 
 ```bash
+dotnet publish src/EasyTierDesktop.Backend/EasyTierDesktop.Backend.csproj -c Release -o publish
+dotnet publish src/EasyTierDesktop.App/EasyTierDesktop.App.csproj -c Release -o publish
 sudo install -d -m 0755 /opt/EasyTierDesktop
-sudo cp -a <published-release>/. /opt/EasyTierDesktop/
+sudo cp -a publish/. /opt/EasyTierDesktop/
 sudo chown -R root:root /opt/EasyTierDesktop
 sudo install -m 0644 scripts/easytier-desktop-backend.system.service /etc/systemd/system/easytier-desktop-backend.service
 sudo systemctl daemon-reload
@@ -192,11 +196,11 @@ Launch the app pointing at the system socket:
 EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/EasyTierDesktop.App
 ```
 
-The backend runs with `privileged = true`; users in the configured group can operate it through the socket. Protect that group accordingly, since it grants control of the privileged backend.
+The `CAP_NET_ADMIN`/`CAP_NET_RAW` capabilities allow real TUN and network operations without running the backend as UID 0. Note that `system.hello`'s `privileged` flag (and the UI's unprivileged warning) still check for UID 0/Administrator, so this non-root service reports `privileged = false` and may show the warning even though its capabilities are effective. Users in the configured `easytier` group can operate the backend through the socket; protect that group accordingly, since it grants control of the privileged backend.
 
 ## Privileges and TUN
 
-- Creating a real TUN device requires **root on Linux** or **Administrator on Windows** (and suitable drivers/permissions on macOS).
+- Creating a real TUN device requires **root on Linux** (or `CAP_NET_ADMIN`/`CAP_NET_RAW` capabilities), **Administrator on Windows**, or suitable drivers/permissions on macOS.
 - A backend auto-started by the unprivileged GUI runs with the user's privileges. It can still manage local configurations, persist logs/settings, call FFI management APIs, connect/disconnect the Config Server, and run networks configured with `no_tun = true`.
 - Attempting to start a TUN-requiring instance on an unprivileged backend fails with the EasyTier FFI error; the instance moves to the Error state, shows the error badge/message in the editor, and can be edited to fix the configuration or retried/stopped from the row actions.
 - `system.hello` reports the backend's `privileged` flag; Settings shows it, and the status bar shows a warning when the backend is unprivileged. Real TUN use requires launching the backend elevated yourself (for example with `sudo` on Linux) and pointing the app at it via `EASYTIER_DESKTOP_SOCKET`/the default socket.
