@@ -34,7 +34,7 @@ public sealed class FakeBackendClient : IBackendClient
 
     public SystemInfo SystemInfo { get; set; } = new()
     {
-        BackendVersion = "0.1.0",
+        BackendVersion = "1.1.0",
         Protocol = WireProtocol.ProtocolVersion,
         FfiVersion = "2.7.1",
         FfiLoaded = true,
