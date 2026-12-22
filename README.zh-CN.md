@@ -272,6 +272,18 @@ EASYTIER_DESKTOP_SOCKET=/run/easytier-desktop/backend.sock /opt/EasyTierDesktop/
 - FFI 回调永远不会直接调用 FFI；事件会排队并异步处理，所有 FFI 调用通过 `IFfiRuntime` 串行化。
 - 后端暴露上述自定义本地 IPC 协议；不使用其他管理 socket 协议。
 
+## 自动构建与发布
+
+- 推送到 `main`、Pull Request 以及手动运行会执行 CI 工作流（`.github/workflows/ci.yml`）：获取原生 FFI、构建并运行测试。
+- 推送版本标签（`v*`）会执行 `.github/workflows/release.yml`：在 Linux 上运行测试，在 Linux/Windows/macOS 上构建 Release 包并上传 artifacts，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz`、`EasyTierDesktop-windows.zip`、`EasyTierDesktop-macos.tar.gz` 和 `SHA256SUMS.txt`。
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+发布任务使用内置的 `GITHUB_TOKEN`；如果无法创建 Release，请在仓库设置中为 GitHub Actions 开启 **Read and write permissions**（Workflow permissions）。
+
 ## 开发与测试
 
 - 运行测试：`dotnet test tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj`。测试覆盖配置默认值/校验/TOML 往返与 X25519、SQLite 存储、TCP/IPC 帧、命令路由、fake FFI 服务（运行时/配置服务端/重连缓存）、前端状态/本地化/表单 schema/headless 检查，以及原生 FFI smoke 测试。

@@ -272,6 +272,18 @@ Data directory contents:
 - The callback from the FFI library never calls FFI directly; events are queued and processed asynchronously, and FFI calls are serialized through `IFfiRuntime`.
 - The backend exposes its own local IPC protocol described above; no other management socket protocol is used.
 
+## Automated builds and releases
+
+- Pushes to `main`, pull requests, and manual runs execute the CI workflow (`.github/workflows/ci.yml`): fetch native FFI, build, and run tests.
+- Pushing a version tag (`v*`) runs `.github/workflows/release.yml`: it tests on Linux, builds Release packages on Linux/Windows/macOS, uploads artifacts, and creates a GitHub Release with `EasyTierDesktop-linux.tar.gz`, `EasyTierDesktop-windows.zip`, `EasyTierDesktop-macos.tar.gz`, and `SHA256SUMS.txt`.
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The release job uses the built-in `GITHUB_TOKEN`; if releases are blocked, enable **Read and write permissions** for GitHub Actions in the repository settings (Workflow permissions).
+
 ## Development and testing
 
 - Run the test suite with `dotnet test tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj`. Tests cover configuration defaults/validation/TOML round-trip and X25519, SQLite storage, TCP/IPC framing, command routing, fake-FFI services (runtime/config server/reconnect cache), frontend state/localization/form schema/headless checks, and native FFI smoke tests.
