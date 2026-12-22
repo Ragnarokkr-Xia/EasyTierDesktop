@@ -175,7 +175,7 @@ If a backend is already running (for example started detached by the app), stop 
 
 #### Run the backend as a system service (Linux, TUN support)
 
-When you need real TUN creation, install the backend as a system service under `/opt/EasyTierDesktop` using `scripts/easytier-desktop-backend.system.service`. The example runs as the unprivileged `easytier:easytier` user/group with `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` and `CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW` (required for a non-root user/group to create TUN devices and manage routes; remove these lines if you switch to `User=root`). It uses systemd-managed `RuntimeDirectory=easytier-desktop` (`/run/easytier-desktop`, `0770`) and `StateDirectory=easytier-desktop` (`/var/lib/easytier-desktop`, `0700`), and listens on `/run/easytier-desktop/backend.sock` with a `0660` socket. Add desktop users to the `easytier` group and re-login (or adjust `Group` to your admin group) so they can connect.
+When you need real TUN creation, install the backend as a system service under `/opt/EasyTierDesktop` using `scripts/easytier-desktop-backend.system.service`. The example runs as the unprivileged `easytier:easytier` user/group with `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` and `CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW` (required for a non-root user/group to create TUN devices and manage routes; remove these lines if you switch to `User=root`). It uses systemd-managed `StateDirectory=easytier-desktop` (`/var/lib/easytier-desktop`, `0700`) and creates its socket directory under `/tmp/easytier-desktop` (`0770`, owned by `easytier:easytier`), listening on `/tmp/easytier-desktop/backend.sock` with a `0660` socket. Add desktop users to the `easytier` group and re-login (or adjust `Group` to your admin group) so they can connect.
 
 ```bash
 sudo install -d -m 0755 /opt/EasyTierDesktop
@@ -189,7 +189,7 @@ sudo systemctl enable --now easytier-desktop-backend.service
 Launch the app pointing at the system socket:
 
 ```bash
-EASYTIER_DESKTOP_SOCKET=/run/easytier-desktop/backend.sock /opt/EasyTierDesktop/EasyTierDesktop.App
+EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/EasyTierDesktop.App
 ```
 
 The backend runs with `privileged = true`; users in the configured group can operate it through the socket. Protect that group accordingly, since it grants control of the privileged backend.

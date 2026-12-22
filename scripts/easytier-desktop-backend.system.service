@@ -14,8 +14,8 @@
 #   sudo systemctl daemon-reload
 #   sudo systemctl enable --now easytier-desktop-backend.service
 #
-# The desktop user connects through the socket at /run/easytier-desktop/backend.sock
-# (set EASYTIER_DESKTOP_SOCKET=/run/easytier-desktop/backend.sock when launching the app).
+# The desktop user connects through the socket at /tmp/easytier-desktop/backend.sock
+# (set EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock when launching the app).
 # Group=easytier grants members of that group access to the 0770 socket directory and 0660 socket;
 # add desktop users to the easytier group and re-login, or change Group to your admin group.
 
@@ -33,15 +33,13 @@ Group=easytier
 # Remove these two lines if you switch to User=root.
 AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
 CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
-RuntimeDirectory=easytier-desktop
-RuntimeDirectoryMode=0770
 StateDirectory=easytier-desktop
 StateDirectoryMode=0700
 WorkingDirectory=/opt/EasyTierDesktop
 Environment=EASYTIER_FFI_PATH=/opt/EasyTierDesktop/libeasytier_ffi.so
 Environment=EASYTIER_DESKTOP_SOCKET_DIR_MODE=0770
 Environment=EASYTIER_DESKTOP_SOCKET_MODE=0660
-ExecStart=/opt/EasyTierDesktop/EasyTierDesktop.Backend --socket /run/easytier-desktop/backend.sock --data-dir /var/lib/easytier-desktop
+ExecStart=/opt/EasyTierDesktop/EasyTierDesktop.Backend --socket /tmp/easytier-desktop/backend.sock --data-dir /var/lib/easytier-desktop
 Restart=on-failure
 RestartSec=2
 KillSignal=SIGTERM

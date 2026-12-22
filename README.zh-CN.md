@@ -175,7 +175,7 @@ systemctl --user disable --now easytier-desktop-backend.service
 
 #### 以系统服务运行后端（Linux，支持 TUN）
 
-需要真实 TUN 创建时，可使用 `scripts/easytier-desktop-backend.system.service` 将后端安装为 `/opt/EasyTierDesktop` 下的系统服务。示例以非特权 `easytier:easytier` 用户/组运行，并设置 `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` 与 `CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW`（非 root 用户/组创建 TUN 设备和管理路由所必需；如果改为 `User=root` 可删除这两行）。它使用 systemd 管理的 `RuntimeDirectory=easytier-desktop`（`/run/easytier-desktop`，`0770`）和 `StateDirectory=easytier-desktop`（`/var/lib/easytier-desktop`，`0700`），并监听 `/run/easytier-desktop/backend.sock`，socket 权限为 `0660`。将桌面用户加入 `easytier` 组并重新登录（或调整 `Group` 为你的管理组）后即可连接。
+需要真实 TUN 创建时，可使用 `scripts/easytier-desktop-backend.system.service` 将后端安装为 `/opt/EasyTierDesktop` 下的系统服务。示例以非特权 `easytier:easytier` 用户/组运行，并设置 `AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW` 与 `CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW`（非 root 用户/组创建 TUN 设备和管理路由所必需；如果改为 `User=root` 可删除这两行）。它使用 systemd 管理的 `StateDirectory=easytier-desktop`（`/var/lib/easytier-desktop`，`0700`），并在 `/tmp/easytier-desktop` 下创建 socket 目录（`0770`，属主 `easytier:easytier`），监听 `/tmp/easytier-desktop/backend.sock`，socket 权限为 `0660`。将桌面用户加入 `easytier` 组并重新登录（或调整 `Group` 为你的管理组）后即可连接。
 
 ```bash
 sudo install -d -m 0755 /opt/EasyTierDesktop
@@ -189,7 +189,7 @@ sudo systemctl enable --now easytier-desktop-backend.service
 启动应用并指向系统 socket：
 
 ```bash
-EASYTIER_DESKTOP_SOCKET=/run/easytier-desktop/backend.sock /opt/EasyTierDesktop/EasyTierDesktop.App
+EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/EasyTierDesktop.App
 ```
 
 后端会以 `privileged = true` 运行；配置组内的用户可以通过 socket 操作它。请保护该组，因为获得该组权限即可控制特权后端。
