@@ -341,7 +341,7 @@
                 Size = ControlSize.Small,
                 Class = "node-row-toggle " + NodeAccentClass(node, badLatency),
                 OnClick = _ => ToggleNode(key),
-                Children = new NodeList(summary),
+                Children = [new Div { Class = "node-summary-grid", Children = new NodeList(summary) }],
             },
         };
 
