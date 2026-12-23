@@ -274,8 +274,7 @@ Data directory contents:
 
 ## Automated builds and releases
 
-- Pushes to `main`, pull requests, and manual runs execute the CI workflow (`.github/workflows/ci.yml`): build the native FFI from upstream EasyTier source, build the solution, and run tests on Linux.
-- Pushing a version tag (`v*`) runs `.github/workflows/release.yml`: it tests on Linux, builds the Linux Release package, uploads the artifact, and creates a GitHub Release with `EasyTierDesktop-linux.tar.gz` and `SHA256SUMS.txt`.
+- Pushing a version tag (`v*`) runs `.github/workflows/release.yml`: it builds the native FFI from upstream EasyTier source, tests on Linux, builds the Linux Release package, uploads the artifact, and creates a GitHub Release with `EasyTierDesktop-linux.tar.gz` and `SHA256SUMS.txt`.
 
 ```bash
 git tag v0.1.0

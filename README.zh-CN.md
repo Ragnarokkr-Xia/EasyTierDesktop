@@ -274,8 +274,7 @@ EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/
 
 ## 自动构建与发布
 
-- 推送到 `main`、Pull Request 以及手动运行会执行 CI 工作流（`.github/workflows/ci.yml`）：从 EasyTier 上游源码构建原生 FFI，构建解决方案并在 Linux 上运行测试。
-- 推送版本标签（`v*`）会执行 `.github/workflows/release.yml`：在 Linux 上运行测试、构建 Linux Release 包并上传 artifact，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz` 和 `SHA256SUMS.txt`。
+- 推送版本标签（`v*`）会执行 `.github/workflows/release.yml`：从 EasyTier 上游源码构建原生 FFI、在 Linux 上运行测试、构建 Linux Release 包并上传 artifact，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz` 和 `SHA256SUMS.txt`。
 
 ```bash
 git tag v0.1.0
