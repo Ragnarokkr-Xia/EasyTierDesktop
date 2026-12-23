@@ -572,6 +572,97 @@ public class RuntimeServiceTests
         Assert.DoesNotContain(filtered.Nodes, n => n.Hostname == "server-host");
     }
 
+    private const string ExtendedSnapshotInfoJson = """
+        {
+          "running": true,
+          "error_msg": "",
+          "my_node_info": {
+            "peer_id": 1001,
+            "hostname": "local-host",
+            "version": "2.7.2",
+            "virtual_ipv4": { "address": { "addr": 3232235777 } },
+            "virtual_ipv6": { "address": { "part1": 4244635648, "part4": 1 }, "network_length": 64 },
+            "stun_info": { "udp_nat_type": "FullCone", "public_ip": [ "203.0.113.5" ], "min_port": 11010, "max_port": 12000 },
+            "listeners": [ { "url": "tcp://0.0.0.0:11010" } ]
+          },
+          "routes": [
+            { "peer_id": 1001, "hostname": "local-host", "ipv4_addr": { "address": { "addr": 3232235777 } }, "proxy_cidrs": [ "192.168.10.0/24" ], "feature_flag": { "is_public_server": false } },
+            {
+              "peer_id": 1002,
+              "hostname": "p2p-host",
+              "version": "2.7.1",
+              "ipv4_addr": { "address": { "addr": 3232235778 } },
+              "next_hop_peer_id": 1001,
+              "cost": 1,
+              "path_latency": 30,
+              "feature_flag": { "is_public_server": false, "need_p2p": true },
+              "stun_info": { "udp_nat_type": 6, "tcp_nat_type": "PortRestricted", "public_ip": [ "198.51.100.9" ], "min_port": 40000, "max_port": 40010 }
+            },
+            { "peer_id": 1003, "hostname": "relay-host", "ipv4_addr": { "address": { "addr": 3232235779 } }, "path_latency": 90, "feature_flag": { "is_public_server": false } }
+          ],
+          "peers": [
+            {
+              "peer_id": 1002,
+              "conns": [
+                {
+                  "tunnel": { "tunnel_type": "tcp", "local_addr": { "url": "tcp://10.0.0.1:11010" }, "remote_addr": { "url": "tcp://10.0.0.2:11010" } },
+                  "stats": { "rx_bytes": 2048, "tx_bytes": 4096, "rx_packets": 2, "tx_packets": 4, "latency_us": 25000 },
+                  "loss_rate": 0.01,
+                  "fec": { "active": true, "tx_repairs": 1, "rx_repairs": 2, "recovered": 3 }
+                }
+              ]
+            }
+          ],
+          "events": []
+        }
+        """;
+
+    [Fact]
+    public async Task GetSnapshot_Parses_Extended_Node_Connections_Stun_And_NextHop()
+    {
+        using var f = new Fixture();
+        f.AddConfig("ET-1");
+        await f.Runtime.StartAsync("ET-1");
+        f.Settings.HideServerNodes = false;
+        f.Ffi.SetRunningInfo("ET-1", ExtendedSnapshotInfoJson);
+
+        var snapshot = await f.Runtime.GetSnapshotAsync("ET-1");
+
+        Assert.Equal(new[] { "tcp://0.0.0.0:11010" }, snapshot.Listeners.ToArray());
+        Assert.Equal(new[] { "192.168.10.0/24" }, snapshot.ProxyCidrs.ToArray());
+        Assert.Equal(3, snapshot.Nodes.Count);
+
+        var local = snapshot.Nodes.Single(n => n.IsLocal);
+        Assert.Equal("1001", local.PeerId);
+        Assert.Equal("2.7.2", local.Version);
+        Assert.Equal("fd00::1", local.Ipv6);
+        Assert.Equal("FullCone", local.StunInfo!.UdpNatType);
+
+        var p2p = snapshot.Nodes.Single(n => n.PeerId == "1002");
+        Assert.Equal(NodeConnectionType.P2P, p2p.ConnectionType);
+        Assert.Equal(25, p2p.LatencyMs);
+        Assert.Equal(30, p2p.PathLatencyMs);
+        Assert.Equal(1, p2p.Cost);
+        Assert.Equal("1001", p2p.NextHopPeerId);
+        Assert.Equal("local-host", p2p.NextHopName);
+        Assert.True(p2p.FeatureFlags.NeedP2p);
+        Assert.Equal("Symmetric", p2p.StunInfo!.UdpNatType);
+        Assert.Equal("PortRestricted", p2p.StunInfo.TcpNatType);
+        var conn = Assert.Single(p2p.Conns);
+        Assert.Equal("TCP", conn.TunnelType);
+        Assert.Equal("tcp://10.0.0.1:11010", conn.LocalAddr);
+        Assert.Equal(25000, conn.LatencyUs);
+        Assert.Equal(0.01, conn.LossRate!.Value, 6);
+        Assert.Equal(2048ul, conn.RxBytes);
+        Assert.True(conn.Fec!.Active);
+        Assert.Equal(3ul, conn.Fec.Recovered);
+
+        var relay = snapshot.Nodes.Single(n => n.PeerId == "1003");
+        Assert.Equal(NodeConnectionType.Relay, relay.ConnectionType);
+        Assert.Empty(relay.Conns);
+        Assert.Equal(90, relay.LatencyMs);
+    }
+
     [Fact]
     public async Task Reconcile_NewEvents_Raises_LogsChanged_Only_When_Buffer_Changes()
     {

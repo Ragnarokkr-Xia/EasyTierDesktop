@@ -88,12 +88,7 @@
                     }
                     else
                     {
-                        <div class="nodes-grid">
-                            @foreach (var node in snapshot.Nodes)
-                            {
-                                @(BuildNodeCard(node))
-                            }
-                        </div>
+                        @(BuildNodeList(snapshot.Nodes))
                     }
                 }
                 else
@@ -136,6 +131,8 @@
     public AppStore Store { get; set; } = null!;
 
     readonly State<string> _tab = new("state");
+
+    readonly State<HashSet<string>> _expandedNodes = new(new HashSet<string>(StringComparer.Ordinal));
 
     ConfigSummary? SelectedSummary =>
         Store.Configs.Value.FirstOrDefault(c => c.InstanceName == Store.SelectedInstance.Value);
@@ -244,86 +241,530 @@
         _ => "",
     };
 
-    Node BuildNodeCard(NodeInfo node)
+    static string NodeKey(NodeInfo node, int index)
     {
-        var badLatency = node.LatencyMs is int ms && ms >= 200;
-        var title = string.IsNullOrWhiteSpace(node.Hostname) ? node.Ip : node.Hostname;
-        var badges = new List<Node>
+        if (!string.IsNullOrWhiteSpace(node.PeerId))
         {
+            return "node-" + node.PeerId;
+        }
+
+        var fallback = ((node.Ip ?? "") + "|" + (node.Hostname ?? "")).Trim('|');
+        return fallback.Length > 0 ? "node-" + fallback : "node-" + index;
+    }
+
+    bool IsExpanded(string key) => _expandedNodes.Value.Contains(key);
+
+    void ToggleNode(string key)
+    {
+        var next = new HashSet<string>(_expandedNodes.Value, StringComparer.Ordinal);
+        if (!next.Add(key))
+        {
+            next.Remove(key);
+        }
+
+        _expandedNodes.Value = next;
+    }
+
+    Node BuildNodeList(IReadOnlyList<NodeInfo> nodes)
+    {
+        var rows = new List<Node>
+        {
+            new Div
+            {
+                Class = "nodes-table-head",
+                Children =
+                [
+                    new Div { Class = "node-col-chevron" },
+                    new Text(Store.T("runtime.node")) { Class = "nodes-col-label" },
+                    new Text(Store.T("runtime.type")) { Class = "nodes-col-label" },
+                    new Text(Store.T("runtime.latency")) { Class = "nodes-col-label" },
+                    new Text(Store.T("runtime.protocol")) { Class = "nodes-col-label" },
+                    new Text(Store.T("runtime.nextHop")) { Class = "nodes-col-label" },
+                    new Text(Store.T("runtime.connectionCount")) { Class = "nodes-col-label" },
+                ],
+            },
+        };
+
+        for (var i = 0; i < nodes.Count; i++)
+        {
+            rows.Add(BuildNodeRow(nodes[i], i));
+        }
+
+        return new Div { Class = "nodes-table", Children = new NodeList(rows) };
+    }
+
+    Node BuildNodeRow(NodeInfo node, int index)
+    {
+        var key = NodeKey(node, index);
+        var expanded = IsExpanded(key);
+        var badLatency = node.LatencyMs is int ms && ms >= 200;
+        var title = string.IsNullOrWhiteSpace(node.Hostname)
+            ? (string.IsNullOrWhiteSpace(node.Ip) ? "--" : node.Ip)
+            : node.Hostname;
+        var ipText = string.IsNullOrWhiteSpace(node.Ip) ? "--" : node.Ip;
+        var latencyText = node.LatencyMs is int latency ? $"{latency} ms" : "--";
+        var protocolText = string.IsNullOrWhiteSpace(node.Protocol) ? "--" : node.Protocol;
+        var nextHopText = NextHopText(node);
+        var connectionCount = node.IsLocal
+            ? "--"
+            : node.Conns.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        var summary = new List<Node>
+        {
+            new Svg(expanded ? ArcIcons.ChevronDown : ArcIcons.ChevronRight) { Class = "node-chevron" },
+            new Div
+            {
+                Class = "node-summary-name",
+                Children =
+                [
+                    new Text(title) { Class = "node-summary-host" },
+                    new Text(ipText) { Class = "node-summary-ip" },
+                ],
+            },
             new Badge
             {
                 Variant = NodeBadgeVariant(node, badLatency),
                 Class = NodeBadgeClass(node, badLatency),
                 Children = [new Text(Store.T(NodeTypeKey(node.ConnectionType)))],
             },
+            new Text(latencyText) { Class = "node-summary-cell" },
+            new Text(protocolText) { Class = "node-summary-cell" },
+            new Text(nextHopText) { Class = "node-summary-cell" },
+            new Text(connectionCount) { Class = "node-summary-cell" },
         };
 
-        if (node.IsLocal && node.ConnectionType != NodeConnectionType.Local)
+        var rowChildren = new List<Node>
         {
-            badges.Add(new Badge
+            new AwA.Arc.Button
             {
-                Variant = BadgeVariant.Secondary,
-                Children = [new Text(Store.T("node.local"))],
+                Variant = ButtonVariant.Ghost,
+                Size = ControlSize.Small,
+                Class = "node-row-toggle " + NodeAccentClass(node, badLatency),
+                OnClick = _ => ToggleNode(key),
+                Children = new NodeList(summary),
+            },
+        };
+
+        if (expanded)
+        {
+            rowChildren.Add(new Div
+            {
+                Class = "node-row-detail",
+                Children = [BuildNodeDetail(node)],
             });
         }
 
-        if (node.IsPublicServer)
+        return new Div
         {
-            badges.Add(new Badge
-            {
-                Variant = BadgeVariant.Secondary,
-                Children = [new Text(Store.T("runtime.publicServer"))],
-            });
+            Key = key,
+            Class = expanded ? "node-row node-row-expanded" : "node-row",
+            Children = new NodeList(rowChildren),
+        };
+    }
+
+    string NextHopText(NodeInfo node)
+    {
+        if (!string.IsNullOrWhiteSpace(node.NextHopName))
+        {
+            return node.NextHopName;
         }
 
-        var latencyText = node.LatencyMs is int latency ? $"{latency} ms" : "--";
-        var metaChildren = new List<Node>
+        if (!string.IsNullOrWhiteSpace(node.NextHopPeerId))
         {
-            new Text(Store.T("runtime.ip")) { Class = "node-meta-label" },
-            new Text(string.IsNullOrWhiteSpace(node.Ip) ? "--" : node.Ip) { Class = "node-meta-value" },
-            new Text(Store.T("runtime.hostname")) { Class = "node-meta-label" },
-            new Text(string.IsNullOrWhiteSpace(node.Hostname) ? "--" : node.Hostname) { Class = "node-meta-value" },
-            new Text(Store.T("runtime.latency")) { Class = "node-meta-label" },
-            new Text(latencyText) { Class = "node-meta-value" },
-            new Text(Store.T("runtime.protocol")) { Class = "node-meta-label" },
-            new Text(string.IsNullOrWhiteSpace(node.Protocol) ? "--" : node.Protocol) { Class = "node-meta-value" },
-        };
+            return node.NextHopPeerId;
+        }
+
+        return "--";
+    }
+
+    Node BuildNodeDetail(NodeInfo node)
+    {
+        var sections = new List<Node>();
+
+        var identityRows = new List<Node>();
+        AddDetailRow(identityRows, Store.T("runtime.peerId"), node.PeerId);
+        AddDetailRow(identityRows, Store.T("runtime.version"), node.Version);
+        AddDetailRow(identityRows, Store.T("runtime.ipv4"), node.Ip);
+        AddDetailRow(identityRows, Store.T("runtime.ipv6"), node.Ipv6);
+        AddDetailRow(identityRows, Store.T("runtime.publicIpv6"), node.PublicIpv6);
+        AddDetailRow(identityRows, Store.T("runtime.publicIpv6Prefix"), node.PublicIpv6Prefix);
+        if (identityRows.Count > 0)
+        {
+            AddDetailSection(sections, Store.T("runtime.identity"), BuildDetailKv(identityRows));
+        }
+
+        var routingRows = new List<Node>();
+        if (!node.IsLocal)
+        {
+            AddDetailRow(routingRows, Store.T("runtime.nextHop"), NextHopText(node));
+            AddDetailRow(
+                routingRows,
+                Store.T("runtime.cost"),
+                node.Cost is int cost
+                    ? cost.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    : "--");
+            AddDetailRow(
+                routingRows,
+                Store.T("runtime.pathLatency"),
+                node.PathLatencyMs is int pathLatency ? $"{pathLatency} ms" : "--");
+        }
+
+        AddDetailTagRow(routingRows, Store.T("runtime.featureFlags"), FeatureFlagLabels(node));
+        if (routingRows.Count > 0)
+        {
+            AddDetailSection(sections, Store.T("runtime.routing"), BuildDetailKv(routingRows));
+        }
+
+        if (node.Conns.Count > 0)
+        {
+            var connCards = new List<Node>();
+            foreach (var conn in node.Conns)
+            {
+                connCards.Add(BuildConnectionCard(conn));
+            }
+
+            AddDetailSection(
+                sections,
+                $"{Store.T("runtime.connections")} ({node.Conns.Count})",
+                new Div { Class = "node-conn-list", Children = new NodeList(connCards) },
+                "node-detail-wide");
+        }
+        else if (!node.IsLocal)
+        {
+            AddDetailSection(
+                sections,
+                Store.T("runtime.connections"),
+                new Text(Store.T("runtime.noConnections")) { Class = "node-detail-empty" });
+        }
+
+        var natRows = new List<Node>();
+        if (node.StunInfo is { } stun)
+        {
+            AddDetailRow(natRows, Store.T("runtime.udpNatType"), NatTypeLabel(stun.UdpNatType));
+            AddDetailRow(natRows, Store.T("runtime.tcpNatType"), NatTypeLabel(stun.TcpNatType));
+            if (stun.PublicIps.Count > 0)
+            {
+                AddDetailRow(natRows, Store.T("runtime.publicIps"), string.Join(", ", stun.PublicIps));
+            }
+
+            AddDetailRow(natRows, Store.T("runtime.portRange"), FormatPortRange(stun));
+        }
+
+        if (natRows.Count > 0)
+        {
+            AddDetailSection(sections, Store.T("runtime.natStun"), BuildDetailKv(natRows));
+        }
+
         if (node.ProxyCidrs.Count > 0)
         {
-            metaChildren.Add(new Text(Store.T("runtime.proxyCidrs")) { Class = "node-meta-label" });
-            metaChildren.Add(new Text(string.Join(", ", node.ProxyCidrs)) { Class = "node-meta-value" });
+            AddDetailSection(sections, Store.T("runtime.proxyCidrs"), BuildTags(node.ProxyCidrs));
         }
 
-        var meta = new Div
-        {
-            Class = "node-meta",
-            Children = new NodeList(metaChildren),
-        };
+        return new Div { Class = "node-detail-grid", Children = new NodeList(sections) };
+    }
 
-        return new Card
+    Node BuildConnectionCard(NodeConnectionInfo conn)
+    {
+        var rows = new List<Node>();
+        AddDetailRow(rows, Store.T("runtime.tunnelType"), conn.TunnelType);
+        AddDetailRow(rows, Store.T("runtime.localAddr"), conn.LocalAddr);
+        AddDetailRow(rows, Store.T("runtime.remoteAddr"), conn.RemoteAddr);
+        AddDetailRow(rows, Store.T("runtime.resolvedRemoteAddr"), conn.ResolvedRemoteAddr);
+        if (conn.LatencyUs is long latencyUs)
         {
-            Key = "node-" + node.Ip + "-" + node.Hostname,
-            Class = "node-card " + NodeAccentClass(node, badLatency),
+            AddDetailRow(rows, Store.T("runtime.latency"), FormatLatencyUs(latencyUs));
+        }
+
+        if (conn.LossRate is double lossRate)
+        {
+            AddDetailRow(rows, Store.T("runtime.lossRate"), FormatLossRate(lossRate));
+        }
+
+        if (conn.RxBytes is ulong rxBytes)
+        {
+            AddDetailRow(rows, Store.T("runtime.rxBytes"), FormatBytes(rxBytes));
+        }
+
+        if (conn.TxBytes is ulong txBytes)
+        {
+            AddDetailRow(rows, Store.T("runtime.txBytes"), FormatBytes(txBytes));
+        }
+
+        if (conn.RxPackets is ulong rxPackets)
+        {
+            AddDetailRow(
+                rows,
+                Store.T("runtime.rxPackets"),
+                rxPackets.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (conn.TxPackets is ulong txPackets)
+        {
+            AddDetailRow(
+                rows,
+                Store.T("runtime.txPackets"),
+                txPackets.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        if (conn.IsClosed)
+        {
+            AddDetailRow(rows, Store.T("runtime.closed"), Store.T("settings.yes"));
+        }
+
+        if (conn.Fec is { } fec && (fec.Active || HasFecCounters(fec)))
+        {
+            AddDetailRow(rows, Store.T("runtime.fec"), fec.Active ? Store.T("runtime.fecActive") : "--");
+            if (fec.Active || fec.Recovered > 0)
+            {
+                AddDetailRow(
+                    rows,
+                    Store.T("runtime.fecRecovered"),
+                    fec.Recovered.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (fec.Active || fec.TxRepairs > 0)
+            {
+                AddDetailRow(
+                    rows,
+                    Store.T("runtime.fecTxRepairs"),
+                    fec.TxRepairs.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            if (fec.Active || fec.RxRepairs > 0)
+            {
+                AddDetailRow(
+                    rows,
+                    Store.T("runtime.fecRxRepairs"),
+                    fec.RxRepairs.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+
+        if (rows.Count == 0)
+        {
+            AddDetailRow(rows, Store.T("runtime.tunnelType"), "--");
+        }
+
+        return new Div
+        {
+            Class = conn.IsClosed ? "node-conn-card node-conn-closed" : "node-conn-card",
+            Children = [BuildDetailKv(rows)],
+        };
+    }
+
+    static bool HasFecCounters(NodeFecStats fec)
+    {
+        return fec.TxSources > 0 ||
+               fec.TxRepairs > 0 ||
+               fec.TxSourceBytes > 0 ||
+               fec.TxRepairBytes > 0 ||
+               fec.RxSources > 0 ||
+               fec.RxRepairs > 0 ||
+               fec.Recovered > 0 ||
+               fec.Duplicates > 0 ||
+               fec.InvalidPackets > 0;
+    }
+
+    void AddDetailSection(List<Node> sections, string title, Node content, string? extraClass = null)
+    {
+        sections.Add(new Div
+        {
+            Class = extraClass is null ? "node-detail-section" : "node-detail-section " + extraClass,
             Children =
             [
-                new CardContent
-                {
-                    Children =
-                    [
-                        new Div
-                        {
-                            Class = "node-head",
-                            Children =
-                            [
-                                new Text(title) { Class = "node-host" },
-                                new Div { Class = "node-badges", Children = new NodeList(badges) },
-                            ],
-                        },
-                        meta,
-                    ],
-                },
+                new Text(title) { Class = "node-detail-title" },
+                content,
             ],
+        });
+    }
+
+    Node BuildDetailKv(List<Node> rows)
+    {
+        return new Div { Class = "node-detail-kv", Children = new NodeList(rows) };
+    }
+
+    void AddDetailRow(List<Node> rows, string label, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return;
+        }
+
+        rows.Add(new Text(label) { Class = "node-detail-label" });
+        rows.Add(new Text(value) { Class = "node-detail-value" });
+    }
+
+    void AddDetailTagRow(List<Node> rows, string label, IEnumerable<string> tags)
+    {
+        var list = tags.Where(tag => !string.IsNullOrWhiteSpace(tag)).ToList();
+        if (list.Count == 0)
+        {
+            return;
+        }
+
+        rows.Add(new Text(label) { Class = "node-detail-label" });
+        rows.Add(BuildTags(list));
+    }
+
+    Node BuildTags(IEnumerable<string> tags)
+    {
+        var children = new List<Node>();
+        foreach (var tag in tags)
+        {
+            if (string.IsNullOrWhiteSpace(tag))
+            {
+                continue;
+            }
+
+            children.Add(new Text(tag) { Class = "node-tag" });
+        }
+
+        return new Div { Class = "node-tags", Children = new NodeList(children) };
+    }
+
+    List<string> FeatureFlagLabels(NodeInfo node)
+    {
+        var flags = node.FeatureFlags;
+        var labels = new List<string>();
+        if (flags.IsPublicServer)
+        {
+            labels.Add(Store.T("runtime.flag.publicServer"));
+        }
+
+        if (flags.IsCredentialPeer)
+        {
+            labels.Add(Store.T("runtime.flag.credentialPeer"));
+        }
+
+        if (flags.NeedP2p)
+        {
+            labels.Add(Store.T("runtime.flag.needP2p"));
+        }
+
+        if (flags.DisableP2p)
+        {
+            labels.Add(Store.T("runtime.flag.disableP2p"));
+        }
+
+        if (flags.AvoidRelayData)
+        {
+            labels.Add(Store.T("runtime.flag.avoidRelayData"));
+        }
+
+        if (flags.DisableRelayData)
+        {
+            labels.Add(Store.T("runtime.flag.disableRelayData"));
+        }
+
+        if (flags.KcpInput)
+        {
+            labels.Add(Store.T("runtime.flag.kcpInput"));
+        }
+
+        if (flags.QuicInput)
+        {
+            labels.Add(Store.T("runtime.flag.quicInput"));
+        }
+
+        if (flags.NoRelayKcp)
+        {
+            labels.Add(Store.T("runtime.flag.noRelayKcp"));
+        }
+
+        if (flags.NoRelayQuic)
+        {
+            labels.Add(Store.T("runtime.flag.noRelayQuic"));
+        }
+
+        if (flags.Ipv6PublicAddrProvider)
+        {
+            labels.Add(Store.T("runtime.flag.ipv6PublicAddrProvider"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(flags.OverlayOwnerPeerId))
+        {
+            labels.Add(string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                Store.T("runtime.flag.overlayOwner"),
+                flags.OverlayOwnerPeerId));
+        }
+
+        return labels;
+    }
+
+    static string NatTypeLabel(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return "";
+        }
+
+        return raw.Trim() switch
+        {
+            "OpenInternet" => "Open Internet",
+            "NoPAT" => "No PAT",
+            "FullCone" => "Full Cone",
+            "Restricted" => "Restricted",
+            "PortRestricted" => "Port Restricted",
+            "Symmetric" => "Symmetric",
+            "SymUdpFirewall" => "Symmetric UDP Firewall",
+            "SymmetricEasyInc" => "Symmetric Easy Inc",
+            "SymmetricEasyDec" => "Symmetric Easy Dec",
+            var other => other,
         };
+    }
+
+    static string FormatPortRange(NodeStunInfo stun)
+    {
+        if (stun.MinPort is int min && stun.MaxPort is int max)
+        {
+            return min == max
+                ? min.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : $"{min}-{max}";
+        }
+
+        if (stun.MinPort is int onlyMin)
+        {
+            return onlyMin.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        if (stun.MaxPort is int onlyMax)
+        {
+            return onlyMax.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        return "";
+    }
+
+    static string FormatLatencyUs(long latencyUs)
+    {
+        var ms = latencyUs / 1000.0;
+        return ms.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " ms";
+    }
+
+    static string FormatLossRate(double rate)
+    {
+        if (!double.IsFinite(rate) || rate < 0)
+        {
+            return "";
+        }
+
+        return (rate * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "%";
+    }
+
+    static string FormatBytes(ulong bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB", "PB"];
+        var value = (double)bytes;
+        var unit = 0;
+        while (value >= 1024 && unit < units.Length - 1)
+        {
+            value /= 1024;
+            unit++;
+        }
+
+        return unit == 0
+            ? bytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " B"
+            : value.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " " + units[unit];
     }
 
     Node BuildLogLines(IReadOnlyList<RuntimeLogLine> lines)

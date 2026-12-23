@@ -40,6 +40,75 @@ public sealed class NodeInfo
     public List<string> ProxyCidrs { get; set; } = new();
     public bool IsPublicServer { get; set; }
     public bool IsLocal { get; set; }
+    public string PeerId { get; set; } = "";
+    public string Version { get; set; } = "";
+    public string Ipv6 { get; set; } = "";
+    public string PublicIpv6 { get; set; } = "";
+    public string PublicIpv6Prefix { get; set; } = "";
+    public string NextHopPeerId { get; set; } = "";
+    public string NextHopName { get; set; } = "";
+    public int? Cost { get; set; }
+    public int? PathLatencyMs { get; set; }
+    public NodeFeatureFlags FeatureFlags { get; set; } = new();
+    public List<NodeConnectionInfo> Conns { get; set; } = new();
+    public NodeStunInfo? StunInfo { get; set; }
+}
+
+public sealed class NodeFeatureFlags
+{
+    public bool IsPublicServer { get; set; }
+    public bool AvoidRelayData { get; set; }
+    public bool KcpInput { get; set; }
+    public bool NoRelayKcp { get; set; }
+    public bool SupportConnListSync { get; set; }
+    public bool QuicInput { get; set; }
+    public bool NoRelayQuic { get; set; }
+    public bool IsCredentialPeer { get; set; }
+    public bool NeedP2p { get; set; }
+    public bool DisableP2p { get; set; }
+    public bool Ipv6PublicAddrProvider { get; set; }
+    public string? OverlayOwnerPeerId { get; set; }
+    public bool DisableRelayData { get; set; }
+}
+
+public sealed class NodeConnectionInfo
+{
+    public string TunnelType { get; set; } = "";
+    public string LocalAddr { get; set; } = "";
+    public string RemoteAddr { get; set; } = "";
+    public string ResolvedRemoteAddr { get; set; } = "";
+    public long? LatencyUs { get; set; }
+    public double? LossRate { get; set; }
+    public ulong? RxBytes { get; set; }
+    public ulong? TxBytes { get; set; }
+    public ulong? RxPackets { get; set; }
+    public ulong? TxPackets { get; set; }
+    public bool IsClosed { get; set; }
+    public bool IsClient { get; set; }
+    public NodeFecStats? Fec { get; set; }
+}
+
+public sealed class NodeFecStats
+{
+    public bool Active { get; set; }
+    public ulong TxSources { get; set; }
+    public ulong TxRepairs { get; set; }
+    public ulong TxSourceBytes { get; set; }
+    public ulong TxRepairBytes { get; set; }
+    public ulong RxSources { get; set; }
+    public ulong RxRepairs { get; set; }
+    public ulong Recovered { get; set; }
+    public ulong Duplicates { get; set; }
+    public ulong InvalidPackets { get; set; }
+}
+
+public sealed class NodeStunInfo
+{
+    public string UdpNatType { get; set; } = "";
+    public string TcpNatType { get; set; } = "";
+    public List<string> PublicIps { get; set; } = new();
+    public int? MinPort { get; set; }
+    public int? MaxPort { get; set; }
 }
 
 public sealed class RuntimeLogLine
