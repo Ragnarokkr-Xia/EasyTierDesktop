@@ -717,6 +717,32 @@
     gap: 8px;
 }
 
+.runtime-section-toggle {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    color: inherit !important;
+}
+
+.runtime-section-toggle:hover {
+    color: var(--arc-foreground);
+}
+
+.runtime-section-chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--arc-text-secondary);
+    flex-shrink: 0;
+}
+
 .runtime-section-title {
     font-size: 13px;
     font-weight: 600;

@@ -256,6 +256,39 @@ public class RuntimeViewTests
     }
 
     [Fact]
+    public async Task RuntimeView_SectionsAreCollapsible_AndOrderedNodesProxyListeners()
+    {
+        var (_, store) = await CreateStoreAsync();
+        await using var _ = store;
+        using var host = new HeadlessHost();
+        host.Mount(() => new RuntimeView { Store = store });
+
+        var toggles = host.FindAll(element =>
+            (element.GetAttribute("class") ?? "").Contains("runtime-section-toggle", StringComparison.Ordinal));
+        Assert.Equal(3, toggles.Count);
+        Assert.Contains("Nodes (3)", toggles[0].TextContent);
+        Assert.Contains("Proxy CIDRs (1)", toggles[1].TextContent);
+        Assert.Contains("Listeners (1)", toggles[2].TextContent);
+
+        static bool HasClass(Element element, string name) =>
+            (element.GetAttribute("class") ?? "")
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Contains(name, StringComparer.Ordinal);
+
+        Assert.Single(host.FindAll(element => HasClass(element, "nodes-table")));
+        host.Click(toggles[0]);
+        Assert.Empty(host.FindAll(element => HasClass(element, "nodes-table")));
+        host.Click(toggles[0]);
+        Assert.Single(host.FindAll(element => HasClass(element, "nodes-table")));
+
+        Assert.Equal(2, host.FindAll(element => HasClass(element, "listener-row")).Count);
+        host.Click(toggles[2]);
+        Assert.Single(host.FindAll(element => HasClass(element, "listener-row")));
+        host.Click(toggles[2]);
+        Assert.Equal(2, host.FindAll(element => HasClass(element, "listener-row")).Count);
+    }
+
+    [Fact]
     public async Task RuntimeView_HeaderAndRowSummary_AlignColumns()
     {
         var (_, store) = await CreateStoreAsync();

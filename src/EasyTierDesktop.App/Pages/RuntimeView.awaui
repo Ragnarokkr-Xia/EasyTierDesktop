@@ -35,60 +35,60 @@
                                Description="@snapshot.StateMessage" />
                     }
 
-                    <div class="runtime-section-head">
-                        <text class="runtime-section-title">@Store.T("runtime.listeners") (@snapshot.Listeners.Count)</text>
-                    </div>
-
-                    @if (snapshot.Listeners.Count == 0)
+                    @(BuildSectionHeader("nodes", Store.T("runtime.nodes"), snapshot.Nodes.Count))
+                    @if (!IsSectionCollapsed("nodes"))
                     {
-                        <text class="runtime-listeners-empty">@Store.T("runtime.noListeners")</text>
-                    }
-                    else
-                    {
-                        <div class="listeners-list">
-                            @foreach (var listener in snapshot.Listeners)
-                            {
-                                <div @key="listener" class="listener-row">
-                                    <Svg Document="@ArcIcons.Server" Class="listener-icon" />
-                                    <text class="listener-url">@listener</text>
-                                </div>
-                            }
-                        </div>
+                        if (snapshot.Nodes.Count == 0)
+                        {
+                            <EmptyState Title="@Store.T("runtime.noNodes")"
+                                        Icon="@ArcIcons.Server" />
+                        }
+                        else
+                        {
+                            @(BuildNodeList(snapshot.Nodes))
+                        }
                     }
 
-                    <div class="runtime-section-head">
-                        <text class="runtime-section-title">@Store.T("runtime.proxyCidrs") (@snapshot.ProxyCidrs.Count)</text>
-                    </div>
-
-                    @if (snapshot.ProxyCidrs.Count == 0)
+                    @(BuildSectionHeader("proxyCidrs", Store.T("runtime.proxyCidrs"), snapshot.ProxyCidrs.Count))
+                    @if (!IsSectionCollapsed("proxyCidrs"))
                     {
-                        <text class="runtime-listeners-empty">@Store.T("runtime.noProxyCidrs")</text>
+                        if (snapshot.ProxyCidrs.Count == 0)
+                        {
+                            <text class="runtime-listeners-empty">@Store.T("runtime.noProxyCidrs")</text>
+                        }
+                        else
+                        {
+                            <div class="listeners-list">
+                                @foreach (var cidr in snapshot.ProxyCidrs)
+                                {
+                                    <div @key="cidr" class="listener-row">
+                                        <Svg Document="@ArcIcons.Globe" Class="listener-icon" />
+                                        <text class="listener-url">@cidr</text>
+                                    </div>
+                                }
+                            </div>
+                        }
                     }
-                    else
-                    {
-                        <div class="listeners-list">
-                            @foreach (var cidr in snapshot.ProxyCidrs)
-                            {
-                                <div @key="cidr" class="listener-row">
-                                    <Svg Document="@ArcIcons.Globe" Class="listener-icon" />
-                                    <text class="listener-url">@cidr</text>
-                                </div>
-                            }
-                        </div>
-                    }
 
-                    <div class="runtime-section-head">
-                        <text class="runtime-section-title">@Store.T("runtime.nodes") (@snapshot.Nodes.Count)</text>
-                    </div>
-
-                    @if (snapshot.Nodes.Count == 0)
+                    @(BuildSectionHeader("listeners", Store.T("runtime.listeners"), snapshot.Listeners.Count))
+                    @if (!IsSectionCollapsed("listeners"))
                     {
-                        <EmptyState Title="@Store.T("runtime.noNodes")"
-                                    Icon="@ArcIcons.Server" />
-                    }
-                    else
-                    {
-                        @(BuildNodeList(snapshot.Nodes))
+                        if (snapshot.Listeners.Count == 0)
+                        {
+                            <text class="runtime-listeners-empty">@Store.T("runtime.noListeners")</text>
+                        }
+                        else
+                        {
+                            <div class="listeners-list">
+                                @foreach (var listener in snapshot.Listeners)
+                                {
+                                    <div @key="listener" class="listener-row">
+                                        <Svg Document="@ArcIcons.Server" Class="listener-icon" />
+                                        <text class="listener-url">@listener</text>
+                                    </div>
+                                }
+                            </div>
+                        }
                     }
                 }
                 else
@@ -133,6 +133,8 @@
     readonly State<string> _tab = new("state");
 
     readonly State<HashSet<string>> _expandedNodes = new(new HashSet<string>(StringComparer.Ordinal));
+
+    readonly State<HashSet<string>> _collapsedSections = new(new HashSet<string>(StringComparer.Ordinal));
 
     ConfigSummary? SelectedSummary =>
         Store.Configs.Value.FirstOrDefault(c => c.InstanceName == Store.SelectedInstance.Value);
@@ -253,6 +255,41 @@
     }
 
     bool IsExpanded(string key) => _expandedNodes.Value.Contains(key);
+
+    bool IsSectionCollapsed(string key) => _collapsedSections.Value.Contains(key);
+
+    void ToggleSection(string key)
+    {
+        var next = new HashSet<string>(_collapsedSections.Value, StringComparer.Ordinal);
+        if (!next.Add(key))
+        {
+            next.Remove(key);
+        }
+
+        _collapsedSections.Value = next;
+    }
+
+    Node BuildSectionHeader(string key, string title, int count)
+    {
+        var collapsed = IsSectionCollapsed(key);
+        return new Div
+        {
+            Class = "runtime-section-head",
+            Children =
+            [
+                new AwAUI.UI.Button
+                {
+                    Class = "runtime-section-toggle",
+                    OnClick = _ => ToggleSection(key),
+                    Children =
+                    [
+                        new Svg(collapsed ? ArcIcons.ChevronRight : ArcIcons.ChevronDown) { Class = "runtime-section-chevron" },
+                        new Text($"{title} ({count})") { Class = "runtime-section-title" },
+                    ],
+                },
+            ],
+        };
+    }
 
     void ToggleNode(string key)
     {
