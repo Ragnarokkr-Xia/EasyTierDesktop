@@ -34,6 +34,7 @@ public class RuntimeServiceTests
         public RuntimeService Runtime { get; }
         public List<RuntimeStateChange> StateEvents { get; } = new();
         public List<string> LogEvents { get; } = new();
+        public List<string> SnapshotEvents { get; } = new();
         public string TempPath => _temp.Path;
 
         public Fixture()
@@ -47,6 +48,7 @@ public class RuntimeServiceTests
             Runtime = new RuntimeService(Ffi, Configs, Reconnect, LogService, () => Settings, () => Now);
             Runtime.StateChanged += change => StateEvents.Add(change);
             Runtime.LogsChanged += name => LogEvents.Add(name);
+            Runtime.SnapshotChanged += name => SnapshotEvents.Add(name);
         }
 
         public NetworkConfig AddConfig(string name)
@@ -661,6 +663,30 @@ public class RuntimeServiceTests
         Assert.Equal(NodeConnectionType.Relay, relay.ConnectionType);
         Assert.Empty(relay.Conns);
         Assert.Equal(90, relay.LatencyMs);
+    }
+
+    [Fact]
+    public async Task Reconcile_NodeInfoChange_Without_NewEvents_Raises_SnapshotChanged()
+    {
+        using var f = new Fixture();
+        f.AddConfig("ET-1");
+        await f.Runtime.StartAsync("ET-1");
+        f.Ffi.SetRunningInfo("ET-1", RunningTrueJson);
+        await f.Runtime.ReconcileAsync();
+        f.StateEvents.Clear();
+        f.LogEvents.Clear();
+        f.SnapshotEvents.Clear();
+
+        f.Ffi.SetRunningInfo("ET-1", RunningTrueJson.Replace("host-ET-1", "host-ET-2"));
+        await f.Runtime.ReconcileAsync();
+
+        Assert.Equal(new[] { "ET-1" }, f.SnapshotEvents.ToArray());
+        Assert.Empty(f.LogEvents);
+        Assert.Empty(f.StateEvents);
+        Assert.Equal(RunState.Running, f.Runtime.GetState("ET-1"));
+
+        await f.Runtime.ReconcileAsync();
+        Assert.Single(f.SnapshotEvents);
     }
 
     [Fact]

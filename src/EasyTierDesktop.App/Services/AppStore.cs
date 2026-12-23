@@ -2105,6 +2105,7 @@ public sealed class AppStore : IAsyncDisposable
             }
 
             case EventTopics.RuntimeLogsChanged:
+            case EventTopics.RuntimeSnapshotChanged:
             {
                 var name = GetStringProperty(payload, "instanceName");
                 if (!string.IsNullOrEmpty(name) && SelectedInstance.Value == name)

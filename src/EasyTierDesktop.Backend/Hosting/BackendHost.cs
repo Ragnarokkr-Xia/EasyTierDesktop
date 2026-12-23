@@ -45,6 +45,7 @@ public sealed class BackendHost : IAsyncDisposable
 
     private Action<RuntimeStateChange>? _runtimeStateHandler;
     private Action<string>? _runtimeLogsHandler;
+    private Action<string>? _runtimeSnapshotHandler;
     private Action<ConfigServerStatus>? _configServerStateHandler;
     private Action<IReadOnlyList<RemoteSummary>>? _configServerInstancesHandler;
     private Action<string>? _configServerErrorHandler;
@@ -188,6 +189,9 @@ public sealed class BackendHost : IAsyncDisposable
             _runtimeLogsHandler = name => relay.Publish(
                 EventTopics.RuntimeLogsChanged,
                 new { InstanceName = name });
+            _runtimeSnapshotHandler = name => relay.Publish(
+                EventTopics.RuntimeSnapshotChanged,
+                new { InstanceName = name });
             _configServerStateHandler = status => relay.Publish(
                 EventTopics.ConfigServerStateChanged,
                 status);
@@ -203,6 +207,7 @@ public sealed class BackendHost : IAsyncDisposable
 
             runtime.StateChanged += _runtimeStateHandler;
             runtime.LogsChanged += _runtimeLogsHandler;
+            runtime.SnapshotChanged += _runtimeSnapshotHandler;
             configServer.StateChanged += _configServerStateHandler;
             configServer.InstancesChanged += _configServerInstancesHandler;
             configServer.ErrorOccurred += _configServerErrorHandler;
@@ -430,6 +435,18 @@ public sealed class BackendHost : IAsyncDisposable
                     // Unsubscribe is best effort.
                 }
             }
+
+            if (_runtimeSnapshotHandler is not null)
+            {
+                try
+                {
+                    runtime.SnapshotChanged -= _runtimeSnapshotHandler;
+                }
+                catch
+                {
+                    // Unsubscribe is best effort.
+                }
+            }
         }
 
         if (configServer is not null)
@@ -473,6 +490,7 @@ public sealed class BackendHost : IAsyncDisposable
 
         _runtimeStateHandler = null;
         _runtimeLogsHandler = null;
+        _runtimeSnapshotHandler = null;
         _configServerStateHandler = null;
         _configServerInstancesHandler = null;
         _configServerErrorHandler = null;

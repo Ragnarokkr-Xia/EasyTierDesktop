@@ -1112,6 +1112,17 @@ public class AppStoreTests
             () => store.Runtime.Value?.Logs.Count == 1,
             "runtime logs refresh");
 
+        fake.RuntimeSnapshots["ET-1"].Nodes.Add(new NodeInfo
+        {
+            Ip = "10.0.0.9",
+            Hostname = "auto-refresh-node",
+            ConnectionType = NodeConnectionType.P2P,
+        });
+        fake.RaiseEvent(EventTopics.RuntimeSnapshotChanged, new { InstanceName = "ET-1" });
+        await WaitUntilAsync(
+            () => store.Runtime.Value?.Nodes.Any(n => n.Hostname == "auto-refresh-node") == true,
+            "runtime node status refresh");
+
         fake.AddLocal(Config("ET-2", "Two"));
         fake.RaiseEvent(EventTopics.ConfigListChanged, new { });
         await WaitUntilAsync(

@@ -38,6 +38,7 @@ public static class EventTopics
     public const string BackendStatusChanged = "backend.statusChanged";
     public const string RuntimeStateChanged = "runtime.stateChanged";
     public const string RuntimeLogsChanged = "runtime.logsChanged";
+    public const string RuntimeSnapshotChanged = "runtime.snapshotChanged";
     public const string ConfigServerStateChanged = "configServer.stateChanged";
     public const string ConfigServerInstancesChanged = "configServer.instancesChanged";
     public const string ConfigServerError = "configServer.error";

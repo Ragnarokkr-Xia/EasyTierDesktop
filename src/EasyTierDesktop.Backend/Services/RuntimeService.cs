@@ -52,6 +52,8 @@ public sealed class RuntimeService
 
     public event Action<string>? LogsChanged;
 
+    public event Action<string>? SnapshotChanged;
+
     public RunState GetState(string instanceName)
     {
         lock (_sync)
@@ -331,6 +333,7 @@ public sealed class RuntimeService
     {
         var changes = new List<RuntimeStateChange>();
         var logChanges = new List<string>();
+        var snapshotChanges = new List<string>();
         var cacheRemovals = new List<string>();
         var logWrites = new List<(LogLevel Level, string Message)>();
         Exception? failure = null;
@@ -391,8 +394,13 @@ public sealed class RuntimeService
                             }
                         }
 
+                        var infoChanged = !string.Equals(entry.InfoJson, infoJson, StringComparison.Ordinal);
                         entry.InfoJson = infoJson;
                         UpdateLogBuffer(entry, infoJson!, logChanges);
+                        if (infoChanged && !logChanges.Contains(entry.Name, StringComparer.Ordinal))
+                        {
+                            snapshotChanges.Add(entry.Name);
+                        }
                     }
                     else
                     {
@@ -451,7 +459,7 @@ public sealed class RuntimeService
             _opLock.Release();
         }
 
-        Raise(changes, logChanges);
+        Raise(changes, logChanges, snapshotChanges);
         if (failure is not null)
         {
             ExceptionDispatchInfo.Capture(failure).Throw();
@@ -1194,7 +1202,10 @@ public sealed class RuntimeService
         };
     }
 
-    private void Raise(List<RuntimeStateChange> changes, List<string> logChanges)
+    private void Raise(
+        List<RuntimeStateChange> changes,
+        List<string> logChanges,
+        List<string>? snapshotChanges = null)
     {
         var stateHandler = StateChanged;
         if (stateHandler is not null)
@@ -1220,6 +1231,22 @@ public sealed class RuntimeService
                 try
                 {
                     logHandler(name);
+                }
+                catch
+                {
+                    // Subscriber failures must not break runtime operations.
+                }
+            }
+        }
+
+        var snapshotHandler = SnapshotChanged;
+        if (snapshotHandler is not null && snapshotChanges is not null)
+        {
+            foreach (var name in snapshotChanges)
+            {
+                try
+                {
+                    snapshotHandler(name);
                 }
                 catch
                 {
