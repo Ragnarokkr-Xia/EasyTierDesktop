@@ -1,0 +1,223 @@
+<div class="list-editor">
+    <div>
+        <Button Variant="ButtonVariant.Secondary"
+                Size="ControlSize.Small"
+                OnClick="_ => AddRow()">
+            <Svg Document="@ArcIcons.Plus" Class="icon-small" />
+            <text>@Store.T("common.add")</text>
+        </Button>
+    </div>
+
+    @if (_rows.Value.Count == 0)
+    {
+        <text class="list-editor-empty">@Store.T("editor.noItems")</text>
+    }
+    else
+    {
+        @(BuildRows())
+    }
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+    public IReadOnlyList<PortForwardRule> Items { get; set; } = Array.Empty<PortForwardRule>();
+    public Action<IReadOnlyList<PortForwardRule>>? OnChanged { get; set; }
+
+    static readonly string[] Protocols = ["tcp", "udp"];
+
+    sealed record PortForwardRow
+    {
+        public string Key { get; init; } = "";
+        public string BindAddr { get; init; } = "";
+        public string DstAddr { get; init; } = "";
+        public string Proto { get; init; } = "tcp";
+        public string Comment { get; init; } = "";
+    }
+
+    readonly State<List<PortForwardRow>> _rows = new(new List<PortForwardRow>());
+
+    protected override void OnMount()
+    {
+        var rows = new List<PortForwardRow>();
+        var index = 0;
+        foreach (var item in Items)
+        {
+            rows.Add(new PortForwardRow
+            {
+                Key = "port-forward-row-" + index++,
+                BindAddr = item?.BindAddr ?? "",
+                DstAddr = item?.DstAddr ?? "",
+                Proto = string.Equals(item?.Proto?.Trim(), "udp", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp",
+                Comment = item?.Comment ?? "",
+            });
+        }
+
+        _rows.Value = rows;
+    }
+
+    Node BuildRows()
+    {
+        var rows = _rows.Value;
+        var nodes = new List<Node>();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            int index = i;
+            var row = rows[i];
+            var protoOptions = Protocols
+                .Select(protocol => new SelectOption(protocol, protocol))
+                .ToList();
+            nodes.Add(new Div
+            {
+                Key = row.Key,
+                Class = "server-row",
+                Children =
+                [
+                    new Div
+                    {
+                        Class = "server-row-head",
+                        Children =
+                        [
+                            new Text(string.Format("{0} #{1}", Store.T("field.portForwards"), index + 1)) { Class = "server-row-title" },
+                            new AwA.Arc.Button
+                            {
+                                Variant = ButtonVariant.Ghost,
+                                Size = ControlSize.Small,
+                                Class = "row-icon-btn",
+                                OnClick = _ => RemoveRow(index),
+                                Children =
+                                [
+                                    new Svg(ArcIcons.Trash2) { Class = "row-action-icon" },
+                                ],
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.portForwardBindAddr"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = row.BindAddr,
+                                Placeholder = "0.0.0.0:11011",
+                                ValueChanged = v => UpdateRow(index, r => r with { BindAddr = v ?? "" }),
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.portForwardDstAddr"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = row.DstAddr,
+                                Placeholder = "192.168.1.10:80",
+                                ValueChanged = v => UpdateRow(index, r => r with { DstAddr = v ?? "" }),
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.portForwardProto"),
+                        Children =
+                        [
+                            new Select
+                            {
+                                Value = row.Proto,
+                                Options = protoOptions,
+                                ValueChanged = v => UpdateRow(index, r => r with { Proto = v ?? "tcp" }),
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.portForwardComment"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = row.Comment,
+                                ValueChanged = v => UpdateRow(index, r => r with { Comment = v ?? "" }),
+                            },
+                        ],
+                    },
+                ],
+            });
+        }
+
+        return new Div { Class = "list-editor-rows", Children = new NodeList(nodes) };
+    }
+
+    void AddRow()
+    {
+        var next = new List<PortForwardRow>(_rows.Value)
+        {
+            new() { Key = "port-forward-new-" + Guid.NewGuid().ToString("N") },
+        };
+        _rows.Value = next;
+    }
+
+    void RemoveRow(int index)
+    {
+        var current = _rows.Value;
+        if (index < 0 || index >= current.Count)
+        {
+            return;
+        }
+
+        var next = new List<PortForwardRow>(current.Count - 1);
+        for (int i = 0; i < current.Count; i++)
+        {
+            if (i != index)
+            {
+                next.Add(current[i]);
+            }
+        }
+
+        _rows.Value = next;
+        Emit(next);
+    }
+
+    void UpdateRow(int index, Func<PortForwardRow, PortForwardRow> updater)
+    {
+        var current = _rows.Value;
+        if (index < 0 || index >= current.Count)
+        {
+            return;
+        }
+
+        var next = new List<PortForwardRow>(current.Count);
+        for (int i = 0; i < current.Count; i++)
+        {
+            next.Add(i == index ? updater(current[i]) : current[i]);
+        }
+
+        _rows.Value = next;
+        Emit(next);
+    }
+
+    void Emit(List<PortForwardRow> rows)
+    {
+        var result = new List<PortForwardRule>();
+        foreach (var row in rows)
+        {
+            var bind = row.BindAddr?.Trim() ?? "";
+            var dst = row.DstAddr?.Trim() ?? "";
+            if (bind.Length == 0 || dst.Length == 0)
+            {
+                continue;
+            }
+
+            result.Add(new PortForwardRule
+            {
+                BindAddr = bind,
+                DstAddr = dst,
+                Proto = string.Equals(row.Proto?.Trim(), "udp", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp",
+                Comment = string.IsNullOrWhiteSpace(row.Comment) ? null : row.Comment.Trim(),
+            });
+        }
+
+        OnChanged?.Invoke(result);
+    }
+}

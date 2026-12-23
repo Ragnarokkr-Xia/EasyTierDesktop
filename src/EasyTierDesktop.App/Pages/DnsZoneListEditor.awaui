@@ -1,0 +1,418 @@
+<div class="list-editor">
+    <div>
+        <Button Variant="ButtonVariant.Secondary"
+                Size="ControlSize.Small"
+                OnClick="_ => AddZone()">
+            <Svg Document="@ArcIcons.Plus" Class="icon-small" />
+            <text>@Store.T("common.add")</text>
+        </Button>
+    </div>
+
+    @if (_rows.Value.Count == 0)
+    {
+        <text class="list-editor-empty">@Store.T("editor.noItems")</text>
+    }
+    else
+    {
+        @(BuildRows())
+    }
+</div>
+
+@code {
+    public AppStore Store { get; set; } = null!;
+    public IReadOnlyList<DnsZone> Items { get; set; } = Array.Empty<DnsZone>();
+    public Action<IReadOnlyList<DnsZone>>? OnChanged { get; set; }
+
+    static readonly string[] RecordTypes =
+    [
+        "A", "AAAA", "ANAME", "CAA", "CERT", "CNAME", "CSYNC", "HINFO", "HTTPS",
+        "MX", "NAPTR", "NS", "OPENPGPKEY", "PTR", "SOA", "SRV", "SSHFP", "SVCB",
+        "TLSA", "TXT",
+    ];
+
+    sealed record DnsRecordRow
+    {
+        public string Key { get; init; } = "";
+        public string Name { get; init; } = "";
+        public string Type { get; init; } = "A";
+        public string Ttl { get; init; } = "";
+        public string Value { get; init; } = "";
+    }
+
+    sealed record DnsZoneRow
+    {
+        public string Key { get; init; } = "";
+        public string Origin { get; init; } = "";
+        public string Ttl { get; init; } = "";
+        public List<DnsRecordRow> Records { get; init; } = new();
+    }
+
+    readonly State<List<DnsZoneRow>> _rows = new(new List<DnsZoneRow>());
+
+    protected override void OnMount()
+    {
+        var rows = new List<DnsZoneRow>();
+        var zoneIndex = 0;
+        foreach (var zone in Items)
+        {
+            var records = new List<DnsRecordRow>();
+            var recordIndex = 0;
+            if (zone?.Records is { } source)
+            {
+                foreach (var record in source)
+                {
+                    records.Add(new DnsRecordRow
+                    {
+                        Key = $"dns-record-{zoneIndex}-{recordIndex++}",
+                        Name = record?.Name ?? "",
+                        Type = NormalizeType(record?.Type),
+                        Ttl = record?.Ttl is int ttl ? ttl.ToString() : "",
+                        Value = record?.Value ?? "",
+                    });
+                }
+            }
+
+            rows.Add(new DnsZoneRow
+            {
+                Key = "dns-zone-" + zoneIndex++,
+                Origin = zone?.Origin ?? "",
+                Ttl = zone?.Ttl is int zoneTtl ? zoneTtl.ToString() : "",
+                Records = records,
+            });
+        }
+
+        _rows.Value = rows;
+    }
+
+    Node BuildRows()
+    {
+        var rows = _rows.Value;
+        var zoneNodes = new List<Node>();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            int zoneIndex = i;
+            var zone = rows[i];
+            var recordNodes = new List<Node>();
+            for (int j = 0; j < zone.Records.Count; j++)
+            {
+                int recordIndex = j;
+                var record = zone.Records[j];
+                var typeOptions = RecordTypes
+                    .Select(type => new SelectOption(type, type))
+                    .ToList();
+                recordNodes.Add(new Div
+                {
+                    Key = record.Key,
+                    Class = "proxy-row",
+                    Children =
+                    [
+                        new Div
+                        {
+                            Class = "server-row-head",
+                            Children =
+                            [
+                                new Text(string.Format("{0} #{1}", Store.T("editor.dnsRecords"), recordIndex + 1)) { Class = "server-row-title" },
+                                new AwA.Arc.Button
+                                {
+                                    Variant = ButtonVariant.Ghost,
+                                    Size = ControlSize.Small,
+                                    Class = "row-icon-btn",
+                                    OnClick = _ => RemoveRecord(zoneIndex, recordIndex),
+                                    Children =
+                                    [
+                                        new Svg(ArcIcons.Trash2) { Class = "row-action-icon" },
+                                    ],
+                                },
+                            ],
+                        },
+                        new FormItem
+                        {
+                            Label = Store.T("editor.dnsRecordName"),
+                            Children =
+                            [
+                                new AwA.Arc.Input
+                                {
+                                    Value = record.Name,
+                                    Placeholder = "@",
+                                    ValueChanged = v => UpdateRecord(zoneIndex, recordIndex, r => r with { Name = v ?? "" }),
+                                },
+                            ],
+                        },
+                        new FormItem
+                        {
+                            Label = Store.T("editor.dnsRecordType"),
+                            Children =
+                            [
+                                new Select
+                                {
+                                    Value = record.Type,
+                                    Options = typeOptions,
+                                    ValueChanged = v => UpdateRecord(zoneIndex, recordIndex, r => r with { Type = NormalizeType(v) }),
+                                },
+                            ],
+                        },
+                        new FormItem
+                        {
+                            Label = Store.T("editor.dnsRecordTtl"),
+                            Children =
+                            [
+                                new AwA.Arc.Input
+                                {
+                                    Value = record.Ttl,
+                                    Placeholder = "60",
+                                    ValueChanged = v => UpdateRecord(zoneIndex, recordIndex, r => r with { Ttl = v ?? "" }),
+                                },
+                            ],
+                        },
+                        new FormItem
+                        {
+                            Label = Store.T("editor.dnsRecordValue"),
+                            Children =
+                            [
+                                new AwA.Arc.Input
+                                {
+                                    Value = record.Value,
+                                    ValueChanged = v => UpdateRecord(zoneIndex, recordIndex, r => r with { Value = v ?? "" }),
+                                },
+                            ],
+                        },
+                    ],
+                });
+            }
+
+            zoneNodes.Add(new Div
+            {
+                Key = zone.Key,
+                Class = "server-row",
+                Children =
+                [
+                    new Div
+                    {
+                        Class = "server-row-head",
+                        Children =
+                        [
+                            new Text(string.Format(Store.T("editor.dnsZoneTitle"), zoneIndex + 1)) { Class = "server-row-title" },
+                            new AwA.Arc.Button
+                            {
+                                Variant = ButtonVariant.Ghost,
+                                Size = ControlSize.Small,
+                                Class = "row-icon-btn",
+                                OnClick = _ => RemoveZone(zoneIndex),
+                                Children =
+                                [
+                                    new Svg(ArcIcons.Trash2) { Class = "row-action-icon" },
+                                ],
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.dnsZoneOrigin"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = zone.Origin,
+                                Placeholder = "example.test.",
+                                ValueChanged = v => UpdateZone(zoneIndex, z => z with { Origin = v ?? "" }),
+                            },
+                        ],
+                    },
+                    new FormItem
+                    {
+                        Label = Store.T("editor.dnsZoneTtl"),
+                        Children =
+                        [
+                            new AwA.Arc.Input
+                            {
+                                Value = zone.Ttl,
+                                Placeholder = "60",
+                                ValueChanged = v => UpdateZone(zoneIndex, z => z with { Ttl = v ?? "" }),
+                            },
+                        ],
+                    },
+                    new Div
+                    {
+                        Class = "dns-records-head",
+                        Children =
+                        [
+                            new Text(Store.T("editor.dnsRecords")) { Class = "field-list-summary" },
+                            new AwA.Arc.Button
+                            {
+                                Variant = ButtonVariant.Secondary,
+                                Size = ControlSize.Small,
+                                OnClick = _ => AddRecord(zoneIndex),
+                                Children =
+                                [
+                                    new Svg(ArcIcons.Plus) { Class = "icon-small" },
+                                    new Text(Store.T("common.add")),
+                                ],
+                            },
+                        ],
+                    },
+                    new Div
+                    {
+                        Class = "list-editor-rows",
+                        Children = new NodeList(recordNodes),
+                    },
+                ],
+            });
+        }
+
+        return new Div { Class = "list-editor-rows", Children = new NodeList(zoneNodes) };
+    }
+
+    void AddZone()
+    {
+        var next = new List<DnsZoneRow>(_rows.Value)
+        {
+            new() { Key = "dns-zone-new-" + Guid.NewGuid().ToString("N") },
+        };
+        _rows.Value = next;
+    }
+
+    void RemoveZone(int index)
+    {
+        var current = _rows.Value;
+        if (index < 0 || index >= current.Count)
+        {
+            return;
+        }
+
+        var next = new List<DnsZoneRow>(current.Count - 1);
+        for (int i = 0; i < current.Count; i++)
+        {
+            if (i != index)
+            {
+                next.Add(current[i]);
+            }
+        }
+
+        _rows.Value = next;
+        Emit(next);
+    }
+
+    void UpdateZone(int index, Func<DnsZoneRow, DnsZoneRow> updater)
+    {
+        var current = _rows.Value;
+        if (index < 0 || index >= current.Count)
+        {
+            return;
+        }
+
+        var next = new List<DnsZoneRow>(current.Count);
+        for (int i = 0; i < current.Count; i++)
+        {
+            next.Add(i == index ? updater(current[i]) : current[i]);
+        }
+
+        _rows.Value = next;
+        Emit(next);
+    }
+
+    void AddRecord(int zoneIndex)
+    {
+        UpdateZone(zoneIndex, zone =>
+        {
+            var records = new List<DnsRecordRow>(zone.Records)
+            {
+                new() { Key = "dns-record-new-" + Guid.NewGuid().ToString("N") },
+            };
+            return zone with { Records = records };
+        });
+    }
+
+    void RemoveRecord(int zoneIndex, int recordIndex)
+    {
+        UpdateZone(zoneIndex, zone =>
+        {
+            if (recordIndex < 0 || recordIndex >= zone.Records.Count)
+            {
+                return zone;
+            }
+
+            var records = new List<DnsRecordRow>(zone.Records.Count - 1);
+            for (int i = 0; i < zone.Records.Count; i++)
+            {
+                if (i != recordIndex)
+                {
+                    records.Add(zone.Records[i]);
+                }
+            }
+
+            return zone with { Records = records };
+        });
+    }
+
+    void UpdateRecord(int zoneIndex, int recordIndex, Func<DnsRecordRow, DnsRecordRow> updater)
+    {
+        UpdateZone(zoneIndex, zone =>
+        {
+            if (recordIndex < 0 || recordIndex >= zone.Records.Count)
+            {
+                return zone;
+            }
+
+            var records = new List<DnsRecordRow>(zone.Records.Count);
+            for (int i = 0; i < zone.Records.Count; i++)
+            {
+                records.Add(i == recordIndex ? updater(zone.Records[i]) : zone.Records[i]);
+            }
+
+            return zone with { Records = records };
+        });
+    }
+
+    void Emit(List<DnsZoneRow> rows)
+    {
+        var result = new List<DnsZone>();
+        foreach (var zone in rows)
+        {
+            var origin = zone.Origin?.Trim() ?? "";
+            if (origin.Length == 0)
+            {
+                continue;
+            }
+
+            var records = new List<DnsRecord>();
+            foreach (var record in zone.Records)
+            {
+                var name = record.Name?.Trim() ?? "";
+                var value = record.Value ?? "";
+                if (name.Length == 0 && value.Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                records.Add(new DnsRecord
+                {
+                    Name = name,
+                    Type = NormalizeType(record.Type),
+                    Ttl = ParseTtl(record.Ttl),
+                    Value = value,
+                });
+            }
+
+            result.Add(new DnsZone
+            {
+                Origin = origin,
+                Ttl = ParseTtl(zone.Ttl),
+                Records = records,
+            });
+        }
+
+        OnChanged?.Invoke(result);
+    }
+
+    static string NormalizeType(string? value)
+    {
+        var trimmed = value?.Trim().ToUpperInvariant() ?? "";
+        return RecordTypes.Contains(trimmed, StringComparer.Ordinal) ? trimmed : "A";
+    }
+
+    static int? ParseTtl(string? value)
+    {
+        var trimmed = value?.Trim() ?? "";
+        return int.TryParse(trimmed, out var ttl) && ttl >= 0 ? ttl : null;
+    }
+}

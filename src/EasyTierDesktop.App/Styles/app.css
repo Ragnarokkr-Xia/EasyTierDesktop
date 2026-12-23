@@ -548,6 +548,13 @@
     color: var(--arc-text-secondary);
 }
 
+.dns-records-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
 .editor-footer {
     flex-shrink: 0;
     display: flex;

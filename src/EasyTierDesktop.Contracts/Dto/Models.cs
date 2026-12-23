@@ -13,6 +13,29 @@ public sealed class ProxyNetwork
     public List<string> Allow { get; set; } = new() { "tcp", "udp", "icmp" };
 }
 
+public sealed class DnsRecord
+{
+    public string Name { get; set; } = "";
+    public string Type { get; set; } = "A";
+    public int? Ttl { get; set; }
+    public string Value { get; set; } = "";
+}
+
+public sealed class DnsZone
+{
+    public string Origin { get; set; } = "";
+    public int? Ttl { get; set; }
+    public List<DnsRecord> Records { get; set; } = new();
+}
+
+public sealed class PortForwardRule
+{
+    public string BindAddr { get; set; } = "";
+    public string DstAddr { get; set; } = "";
+    public string Proto { get; set; } = "tcp";
+    public string? Comment { get; set; }
+}
+
 public sealed class NetworkConfig
 {
     // Metadata
@@ -25,6 +48,8 @@ public sealed class NetworkConfig
     public string NetworkSecret { get; set; } = "";
     public bool Dhcp { get; set; } = true;
     public string Ipv4 { get; set; } = "";
+    public bool DhcpV6 { get; set; }
+    public string DhcpV6Cidr { get; set; } = "";
     public bool LatencyFirst { get; set; }
     public bool PrivateMode { get; set; } = true;
     public List<ServerPeer> Servers { get; set; } = new();
@@ -37,6 +62,11 @@ public sealed class NetworkConfig
     public List<string> ListenAddresses { get; set; } = new();
     public List<ProxyNetwork> ProxyNetworks { get; set; } = new();
     public List<string> CustomRoutes { get; set; } = new();
+    public string DataCompressAlgo { get; set; } = "None";
+    public List<PortForwardRule> PortForwards { get; set; } = new();
+    public List<string> StunServers { get; set; } = new();
+    public List<string> TcpStunServers { get; set; } = new();
+    public List<string> StunServersV6 { get; set; } = new();
 
     // Transport flags
     public bool EnableKcpProxy { get; set; }
@@ -47,6 +77,9 @@ public sealed class NetworkConfig
     public bool DisableRelayQuic { get; set; }
     public bool EnableRelayForeignNetworkKcp { get; set; }
     public bool EnableRelayForeignNetworkQuic { get; set; }
+    public bool EnableUdpFec { get; set; }
+    public bool EnableUdpFecKcp { get; set; }
+    public bool EnableUdpFecQuic { get; set; }
 
     // P2P
     public bool DisableUdpHolePunching { get; set; }
@@ -74,6 +107,10 @@ public sealed class NetworkConfig
     public List<string> ExitNodes { get; set; } = new();
     public bool EnableForeignNetworkWhitelist { get; set; }
     public List<string> ForeignNetworkWhitelist { get; set; } = new();
+
+    // Magic DNS
+    public string DnsDomain { get; set; } = "";
+    public List<DnsZone> DnsZones { get; set; } = new();
 
     // Secure mode
     public bool SecureModeEnabled { get; set; }

@@ -31,9 +31,31 @@ public static class NetworkConfigToml
             lines.Add($"ipv4 = {Quote(config.Ipv4)}");
         }
 
+        if (config.DhcpV6)
+        {
+            lines.Add(string.IsNullOrWhiteSpace(config.DhcpV6Cidr)
+                ? "dhcpv6 = true"
+                : $"dhcpv6 = {Quote(config.DhcpV6Cidr)}");
+        }
+
         if (config.ListenAddresses is { Count: > 0 } listenAddresses)
         {
             lines.Add($"listeners = {StringArray(listenAddresses)}");
+        }
+
+        if (config.StunServers is { Count: > 0 } stunServers)
+        {
+            lines.Add($"stun_servers = {StringArray(stunServers)}");
+        }
+
+        if (config.TcpStunServers is { Count: > 0 } tcpStunServers)
+        {
+            lines.Add($"tcp_stun_servers = {StringArray(tcpStunServers)}");
+        }
+
+        if (config.StunServersV6 is { Count: > 0 } stunServersV6)
+        {
+            lines.Add($"stun_servers_v6 = {StringArray(stunServersV6)}");
         }
 
         if (config.ExitNodes is { Count: > 0 } exitNodes)
@@ -116,6 +138,72 @@ public static class NetworkConfigToml
             }
         }
 
+        if (config.PortForwards is not null)
+        {
+            foreach (var forward in config.PortForwards)
+            {
+                if (forward is null ||
+                    string.IsNullOrWhiteSpace(forward.BindAddr) ||
+                    string.IsNullOrWhiteSpace(forward.DstAddr))
+                {
+                    continue;
+                }
+
+                AddBlankIfNeeded(lines);
+                lines.Add("[[port_forward]]");
+                lines.Add($"bind_addr = {Quote(forward.BindAddr.Trim())}");
+                lines.Add($"dst_addr = {Quote(forward.DstAddr.Trim())}");
+                lines.Add($"proto = {Quote(string.IsNullOrWhiteSpace(forward.Proto) ? "tcp" : forward.Proto.Trim())}");
+                if (!string.IsNullOrWhiteSpace(forward.Comment))
+                {
+                    lines.Add($"comment = {Quote(forward.Comment.Trim())}");
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(config.DnsDomain) || config.DnsZones is { Count: > 0 })
+        {
+            AddBlankIfNeeded(lines);
+            lines.Add("[dns]");
+            if (!string.IsNullOrWhiteSpace(config.DnsDomain))
+            {
+                lines.Add($"domain = {Quote(config.DnsDomain.Trim())}");
+            }
+
+            if (config.DnsZones is not null)
+            {
+                foreach (var zone in config.DnsZones)
+                {
+                    if (zone is null || string.IsNullOrWhiteSpace(zone.Origin))
+                    {
+                        continue;
+                    }
+
+                    AddBlankIfNeeded(lines);
+                    lines.Add("[[dns.zone]]");
+                    lines.Add($"origin = {Quote(zone.Origin.Trim())}");
+
+                    if (zone.Ttl is int zoneTtl)
+                    {
+                        lines.Add($"ttl = {zoneTtl.ToString(CultureInfo.InvariantCulture)}");
+                    }
+
+                    if (zone.Records is { Count: > 0 } records)
+                    {
+                        var formatted = records
+                            .Where(record => record is not null &&
+                                (!string.IsNullOrWhiteSpace(record.Name) || !string.IsNullOrWhiteSpace(record.Value)))
+                            .Select(FormatDnsRecord)
+                            .ToList();
+                        if (formatted.Count > 0)
+                        {
+                            lines.Add("records = [" + string.Join(", ", formatted) + "]");
+                        }
+                    }
+                }
+            }
+        }
+
         AddBlankIfNeeded(lines);
         lines.Add("[flags]");
 
@@ -131,6 +219,9 @@ public static class NetworkConfigToml
         AddFlag(lines, "disable_relay_quic", config.DisableRelayQuic, false);
         AddFlag(lines, "enable_relay_foreign_network_kcp", config.EnableRelayForeignNetworkKcp, false);
         AddFlag(lines, "enable_relay_foreign_network_quic", config.EnableRelayForeignNetworkQuic, false);
+        AddFlag(lines, "enable_udp_fec", config.EnableUdpFec, false);
+        AddFlag(lines, "enable_udp_fec_kcp", config.EnableUdpFecKcp, false);
+        AddFlag(lines, "enable_udp_fec_quic", config.EnableUdpFecQuic, false);
         AddFlag(lines, "disable_udp_hole_punching", config.DisableUdpHolePunching, false);
         AddFlag(lines, "disable_tcp_hole_punching", config.DisableTcpHolePunching, false);
         AddFlag(lines, "disable_upnp", config.DisableUpnp, false);
@@ -154,6 +245,12 @@ public static class NetworkConfigToml
         if (!string.IsNullOrEmpty(config.EncryptionAlgorithm))
         {
             lines.Add($"encryption_algorithm = {Quote(config.EncryptionAlgorithm)}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(config.DataCompressAlgo) &&
+            !string.Equals(config.DataCompressAlgo, "None", StringComparison.OrdinalIgnoreCase))
+        {
+            lines.Add($"data_compress_algo = {Quote(config.DataCompressAlgo)}");
         }
 
         if (!string.IsNullOrEmpty(config.DevName))
@@ -207,10 +304,35 @@ public static class NetworkConfigToml
             Dhcp = ReadBool(root, "dhcp", true),
             Ipv4 = ReadString(root, "ipv4", ""),
             ListenAddresses = ReadStringList(root, "listeners"),
+            StunServers = ReadStringList(root, "stun_servers"),
+            TcpStunServers = ReadStringList(root, "tcp_stun_servers"),
+            StunServersV6 = ReadStringList(root, "stun_servers_v6"),
             ExitNodes = ReadStringList(root, "exit_nodes"),
             CustomRoutes = ReadStringList(root, "routes"),
             CredentialFile = ReadString(root, "credential_file", ""),
         };
+
+        if (root.TryGetValue("dhcpv6", out var dhcpV6Value))
+        {
+            if (dhcpV6Value is bool dhcpV6Flag)
+            {
+                config.DhcpV6 = dhcpV6Flag;
+            }
+            else if (dhcpV6Value is string dhcpV6Cidr)
+            {
+                if (string.IsNullOrWhiteSpace(dhcpV6Cidr))
+                {
+                    throw Invalid("Field 'dhcpv6' must be a boolean or CIDR string.");
+                }
+
+                config.DhcpV6 = true;
+                config.DhcpV6Cidr = dhcpV6Cidr;
+            }
+            else
+            {
+                throw Invalid("Field 'dhcpv6' must be a boolean or CIDR string.");
+            }
+        }
 
         var secureMode = ReadTable(root, "secure_mode");
         if (secureMode is not null)
@@ -250,6 +372,43 @@ public static class NetworkConfigToml
             config.ProxyNetworks.Add(proxy);
         }
 
+        foreach (var forwardTable in ReadTableArray(root, "port_forward"))
+        {
+            config.PortForwards.Add(new PortForwardRule
+            {
+                BindAddr = ReadString(forwardTable, "bind_addr", ""),
+                DstAddr = ReadString(forwardTable, "dst_addr", ""),
+                Proto = ReadString(forwardTable, "proto", "tcp"),
+                Comment = ReadOptionalString(forwardTable, "comment"),
+            });
+        }
+
+        var dns = ReadTable(root, "dns");
+        if (dns is not null)
+        {
+            config.DnsDomain = ReadString(dns, "domain", "");
+            foreach (var zoneTable in ReadTableArray(dns, "zone"))
+            {
+                var zone = new DnsZone
+                {
+                    Origin = ReadString(zoneTable, "origin", ""),
+                    Ttl = ReadOptionalInt(zoneTable, "ttl"),
+                };
+                foreach (var recordTable in ReadTableArray(zoneTable, "records"))
+                {
+                    zone.Records.Add(new DnsRecord
+                    {
+                        Name = ReadString(recordTable, "name", ""),
+                        Type = ReadString(recordTable, "type", "A"),
+                        Ttl = ReadOptionalInt(recordTable, "ttl"),
+                        Value = ReadString(recordTable, "value", ""),
+                    });
+                }
+
+                config.DnsZones.Add(zone);
+            }
+        }
+
         var flags = ReadTable(root, "flags");
         if (flags is not null)
         {
@@ -265,6 +424,9 @@ public static class NetworkConfigToml
             config.DisableRelayQuic = ReadBool(flags, "disable_relay_quic", false);
             config.EnableRelayForeignNetworkKcp = ReadBool(flags, "enable_relay_foreign_network_kcp", false);
             config.EnableRelayForeignNetworkQuic = ReadBool(flags, "enable_relay_foreign_network_quic", false);
+            config.EnableUdpFec = ReadBool(flags, "enable_udp_fec", false);
+            config.EnableUdpFecKcp = ReadBool(flags, "enable_udp_fec_kcp", false);
+            config.EnableUdpFecQuic = ReadBool(flags, "enable_udp_fec_quic", false);
             config.DisableUdpHolePunching = ReadBool(flags, "disable_udp_hole_punching", false);
             config.DisableTcpHolePunching = ReadBool(flags, "disable_tcp_hole_punching", false);
             config.DisableUpnp = ReadBool(flags, "disable_upnp", false);
@@ -285,6 +447,7 @@ public static class NetworkConfigToml
             config.DefaultProtocol = ReadString(flags, "default_protocol", "tcp");
             config.Mtu = ReadInt(flags, "mtu", 1380);
             config.EncryptionAlgorithm = ReadString(flags, "encryption_algorithm", "aes-gcm");
+            config.DataCompressAlgo = NormalizeCompressionAlgo(ReadString(flags, "data_compress_algo", "None"));
             config.EnableForeignNetworkWhitelist = ReadBool(flags, "enable_foreign_network_whitelist", false);
             config.ForeignNetworkWhitelist = ReadStringList(flags, "foreign_network_whitelist");
         }
@@ -360,6 +523,48 @@ public static class NetworkConfigToml
         return "[" + string.Join(", ", values.Select(value => Quote(value))) + "]";
     }
 
+    private static string FormatDnsRecord(DnsRecord record)
+    {
+        var parts = new List<string>
+        {
+            $"name = {Quote(record.Name?.Trim() ?? "")}",
+            $"type = {Quote(string.IsNullOrWhiteSpace(record.Type) ? "A" : record.Type.Trim())}",
+        };
+        if (record.Ttl is int ttl)
+        {
+            parts.Add($"ttl = {ttl.ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        parts.Add($"value = {Quote(record.Value ?? "")}");
+        return "{ " + string.Join(", ", parts) + " }";
+    }
+
+    private static string NormalizeCompressionAlgo(string value)
+    {
+        var trimmed = value?.Trim() ?? "";
+        if (trimmed.Length == 0)
+        {
+            return "None";
+        }
+
+        if (string.Equals(trimmed, "None", StringComparison.OrdinalIgnoreCase))
+        {
+            return "None";
+        }
+
+        if (string.Equals(trimmed, "Zstd", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Zstd";
+        }
+
+        if (string.Equals(trimmed, "Lzo", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Lzo";
+        }
+
+        return trimmed;
+    }
+
     private static DomainException Invalid(string message)
     {
         return new DomainException(ErrorCodes.ValidationFailed, message);
@@ -408,6 +613,29 @@ public static class NetworkConfigToml
         }
 
         throw Invalid($"Field '{key}' must be a boolean.");
+    }
+
+    private static int? ReadOptionalInt(TomlTable table, string key)
+    {
+        if (!table.TryGetValue(key, out var value))
+        {
+            return null;
+        }
+
+        var longValue = value switch
+        {
+            long l => l,
+            int i => i,
+            ulong ul when ul <= long.MaxValue => (long)ul,
+            _ => throw Invalid($"Field '{key}' must be an integer."),
+        };
+
+        if (longValue < int.MinValue || longValue > int.MaxValue)
+        {
+            throw Invalid($"Field '{key}' is out of range.");
+        }
+
+        return (int)longValue;
     }
 
     private static int ReadInt(TomlTable table, string key, int defaultValue)

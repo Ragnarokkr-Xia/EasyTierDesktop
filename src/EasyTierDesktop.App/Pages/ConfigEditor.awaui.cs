@@ -198,7 +198,9 @@ public partial class ConfigEditor
 
         if (field.Type == FormFieldType.StringList ||
             field.Type == FormFieldType.ServerList ||
-            field.Type == FormFieldType.ProxyList)
+            field.Type == FormFieldType.ProxyList ||
+            field.Type == FormFieldType.DnsZoneList ||
+            field.Type == FormFieldType.PortForwardList)
         {
             var count = CountItems(field, draft);
             return new FormItem
@@ -379,6 +381,28 @@ public partial class ConfigEditor
             };
         }
 
+        if (field.Type == FormFieldType.DnsZoneList)
+        {
+            return new DnsZoneListEditor
+            {
+                Key = "editor-" + key,
+                Store = Store,
+                Items = (draft.DnsZones ?? new List<DnsZone>()).Select(CloneDnsZone).ToList(),
+                OnChanged = items => ApplyDnsZoneList(items),
+            };
+        }
+
+        if (field.Type == FormFieldType.PortForwardList)
+        {
+            return new PortForwardListEditor
+            {
+                Key = "editor-" + key,
+                Store = Store,
+                Items = (draft.PortForwards ?? new List<PortForwardRule>()).Select(ClonePortForward).ToList(),
+                OnChanged = items => ApplyPortForwardList(items),
+            };
+        }
+
         return new Fragment();
     }
 
@@ -540,6 +564,11 @@ public partial class ConfigEditor
             return draft.Dhcp;
         }
 
+        if (key == "dhcpV6Cidr")
+        {
+            return !draft.DhcpV6;
+        }
+
         if (key == "foreignNetworkWhitelist")
         {
             return !draft.EnableForeignNetworkWhitelist;
@@ -562,6 +591,8 @@ public partial class ConfigEditor
     {
         FormFieldType.ServerList => draft.Servers?.Count ?? 0,
         FormFieldType.ProxyList => draft.ProxyNetworks?.Count ?? 0,
+        FormFieldType.DnsZoneList => draft.DnsZones?.Count ?? 0,
+        FormFieldType.PortForwardList => draft.PortForwards?.Count ?? 0,
         FormFieldType.StringList => GetStringList(draft, field.Key).Count,
         _ => 0,
     };
@@ -572,6 +603,9 @@ public partial class ConfigEditor
         "customRoutes" => draft.CustomRoutes ?? new List<string>(),
         "exitNodes" => draft.ExitNodes ?? new List<string>(),
         "foreignNetworkWhitelist" => draft.ForeignNetworkWhitelist ?? new List<string>(),
+        "stunServers" => draft.StunServers ?? new List<string>(),
+        "tcpStunServers" => draft.TcpStunServers ?? new List<string>(),
+        "stunServersV6" => draft.StunServersV6 ?? new List<string>(),
         _ => Array.Empty<string>(),
     };
 
@@ -594,6 +628,15 @@ public partial class ConfigEditor
                 case "foreignNetworkWhitelist":
                     c.ForeignNetworkWhitelist = list;
                     break;
+                case "stunServers":
+                    c.StunServers = list;
+                    break;
+                case "tcpStunServers":
+                    c.TcpStunServers = list;
+                    break;
+                case "stunServersV6":
+                    c.StunServersV6 = list;
+                    break;
             }
         });
     }
@@ -608,6 +651,18 @@ public partial class ConfigEditor
     {
         var list = items.Select(CloneProxy).ToList();
         UpdateDraft(c => c.ProxyNetworks = list);
+    }
+
+    void ApplyDnsZoneList(IReadOnlyList<DnsZone> items)
+    {
+        var list = items.Select(CloneDnsZone).ToList();
+        UpdateDraft(c => c.DnsZones = list);
+    }
+
+    void ApplyPortForwardList(IReadOnlyList<PortForwardRule> items)
+    {
+        var list = items.Select(ClonePortForward).ToList();
+        UpdateDraft(c => c.PortForwards = list);
     }
 
     void OpenRename()
@@ -787,6 +842,29 @@ public partial class ConfigEditor
         Allow = source?.Allow?.ToList() ?? new List<string> { "tcp", "udp", "icmp" },
     };
 
+    static DnsRecord CloneDnsRecord(DnsRecord? source) => new()
+    {
+        Name = source?.Name ?? "",
+        Type = string.IsNullOrWhiteSpace(source?.Type) ? "A" : source!.Type,
+        Ttl = source?.Ttl,
+        Value = source?.Value ?? "",
+    };
+
+    static DnsZone CloneDnsZone(DnsZone? source) => new()
+    {
+        Origin = source?.Origin ?? "",
+        Ttl = source?.Ttl,
+        Records = source?.Records?.Select(CloneDnsRecord).ToList() ?? new List<DnsRecord>(),
+    };
+
+    static PortForwardRule ClonePortForward(PortForwardRule? source) => new()
+    {
+        BindAddr = source?.BindAddr ?? "",
+        DstAddr = source?.DstAddr ?? "",
+        Proto = string.Equals(source?.Proto, "udp", StringComparison.OrdinalIgnoreCase) ? "udp" : "tcp",
+        Comment = source?.Comment,
+    };
+
     static NetworkConfig CloneConfig(NetworkConfig source) =>
         ProtocolJson.FromElement<NetworkConfig>(ProtocolJson.ToElement(source))!;
 
@@ -823,6 +901,10 @@ public partial class ConfigEditor
         "acceptDns" => c.AcceptDns,
         "enableForeignNetworkWhitelist" => c.EnableForeignNetworkWhitelist,
         "secureModeEnabled" => c.SecureModeEnabled,
+        "dhcpV6" => c.DhcpV6,
+        "enableUdpFec" => c.EnableUdpFec,
+        "enableUdpFecKcp" => c.EnableUdpFecKcp,
+        "enableUdpFecQuic" => c.EnableUdpFecQuic,
         _ => false,
     };
 
@@ -861,6 +943,10 @@ public partial class ConfigEditor
             case "acceptDns": c.AcceptDns = value; break;
             case "enableForeignNetworkWhitelist": c.EnableForeignNetworkWhitelist = value; break;
             case "secureModeEnabled": c.SecureModeEnabled = value; break;
+            case "dhcpV6": c.DhcpV6 = value; break;
+            case "enableUdpFec": c.EnableUdpFec = value; break;
+            case "enableUdpFecKcp": c.EnableUdpFecKcp = value; break;
+            case "enableUdpFecQuic": c.EnableUdpFecQuic = value; break;
         }
     }
 
@@ -871,7 +957,10 @@ public partial class ConfigEditor
         "networkName" => c.NetworkName ?? "",
         "networkSecret" => c.NetworkSecret ?? "",
         "ipv4" => c.Ipv4 ?? "",
+        "dhcpV6Cidr" => c.DhcpV6Cidr ?? "",
         "encryptionAlgorithm" => c.EncryptionAlgorithm ?? "",
+        "dataCompressAlgo" => string.IsNullOrWhiteSpace(c.DataCompressAlgo) ? "None" : c.DataCompressAlgo,
+        "dnsDomain" => c.DnsDomain ?? "",
         "devName" => c.DevName ?? "",
         "defaultProtocol" => c.DefaultProtocol ?? "",
         "localPrivateKey" => c.LocalPrivateKey ?? "",
@@ -888,7 +977,10 @@ public partial class ConfigEditor
             case "networkName": c.NetworkName = value; break;
             case "networkSecret": c.NetworkSecret = value; break;
             case "ipv4": c.Ipv4 = value; break;
+            case "dhcpV6Cidr": c.DhcpV6Cidr = value; break;
             case "encryptionAlgorithm": c.EncryptionAlgorithm = value; break;
+            case "dataCompressAlgo": c.DataCompressAlgo = string.IsNullOrWhiteSpace(value) ? "None" : value; break;
+            case "dnsDomain": c.DnsDomain = value; break;
             case "devName": c.DevName = value; break;
             case "defaultProtocol": c.DefaultProtocol = value; break;
             case "localPrivateKey": c.LocalPrivateKey = value; break;

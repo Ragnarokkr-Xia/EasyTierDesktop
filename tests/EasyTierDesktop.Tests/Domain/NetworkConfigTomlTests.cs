@@ -18,6 +18,8 @@ public class NetworkConfigTomlTests
         Assert.Equal("", config.NetworkSecret);
         Assert.True(config.Dhcp);
         Assert.Equal("", config.Ipv4);
+        Assert.False(config.DhcpV6);
+        Assert.Equal("", config.DhcpV6Cidr);
         Assert.False(config.LatencyFirst);
         Assert.True(config.PrivateMode);
         Assert.Empty(config.Servers);
@@ -29,6 +31,11 @@ public class NetworkConfigTomlTests
         Assert.Empty(config.ListenAddresses);
         Assert.Empty(config.ProxyNetworks);
         Assert.Empty(config.CustomRoutes);
+        Assert.Equal("None", config.DataCompressAlgo);
+        Assert.Empty(config.PortForwards);
+        Assert.Empty(config.StunServers);
+        Assert.Empty(config.TcpStunServers);
+        Assert.Empty(config.StunServersV6);
 
         Assert.False(config.EnableKcpProxy);
         Assert.False(config.DisableKcpInput);
@@ -38,6 +45,9 @@ public class NetworkConfigTomlTests
         Assert.False(config.DisableRelayQuic);
         Assert.False(config.EnableRelayForeignNetworkKcp);
         Assert.False(config.EnableRelayForeignNetworkQuic);
+        Assert.False(config.EnableUdpFec);
+        Assert.False(config.EnableUdpFecKcp);
+        Assert.False(config.EnableUdpFecQuic);
 
         Assert.False(config.DisableUdpHolePunching);
         Assert.False(config.DisableTcpHolePunching);
@@ -62,6 +72,8 @@ public class NetworkConfigTomlTests
         Assert.Empty(config.ExitNodes);
         Assert.False(config.EnableForeignNetworkWhitelist);
         Assert.Empty(config.ForeignNetworkWhitelist);
+        Assert.Equal("", config.DnsDomain);
+        Assert.Empty(config.DnsZones);
 
         Assert.False(config.SecureModeEnabled);
         Assert.Equal("", config.LocalPrivateKey);
@@ -403,6 +415,139 @@ public class NetworkConfigTomlTests
         Assert.Equal(32, Convert.FromBase64String(read.LocalPrivateKey).Length);
         Assert.Contains($"local_public_key = \"{X25519.DerivePublicKeyBase64(read.LocalPrivateKey)}\"", toml);
         Assert.Equal("", config.LocalPrivateKey);
+    }
+
+    [Fact]
+    public void Write_Read_RoundTrips_Newer_EasyTier_Options()
+    {
+        var original = new NetworkConfig
+        {
+            Hostname = "host",
+            NetworkName = "my-net",
+            NetworkSecret = "secret",
+            DhcpV6 = true,
+            DhcpV6Cidr = "fd12::/64",
+            DataCompressAlgo = "Lzo",
+            EnableUdpFec = true,
+            EnableUdpFecKcp = true,
+            EnableUdpFecQuic = true,
+            StunServers = { "udp.example.com:3478" },
+            TcpStunServers = { "tcp.example.com:3478" },
+            StunServersV6 = { "v6.example.com:3478" },
+            PortForwards =
+            {
+                new PortForwardRule
+                {
+                    BindAddr = "0.0.0.0:11011",
+                    DstAddr = "192.168.94.33:11011",
+                    Proto = "tcp",
+                    Comment = "管理页面",
+                },
+                new PortForwardRule
+                {
+                    BindAddr = "0.0.0.0:5353",
+                    DstAddr = "10.0.0.2:53",
+                    Proto = "udp",
+                },
+            },
+            AcceptDns = true,
+            DnsDomain = "mesh.test.",
+            DnsZones =
+            {
+                new DnsZone
+                {
+                    Origin = "mesh.test.",
+                    Ttl = 60,
+                    Records =
+                    {
+                        new DnsRecord { Name = "nas", Type = "A", Value = "10.0.0.8" },
+                        new DnsRecord { Name = "info", Type = "TXT", Value = "\"local records\"" },
+                        new DnsRecord { Name = "ttl-row", Type = "A", Ttl = 120, Value = "10.0.0.9" },
+                    },
+                },
+                new DnsZone
+                {
+                    Origin = "example.test.",
+                    Records = { new DnsRecord { Name = "@", Type = "MX", Value = "10 mail" } },
+                },
+            },
+        };
+
+        var toml = NetworkConfigToml.Write(original, includeInstanceName: false);
+
+        Assert.Contains("dhcpv6 = \"fd12::/64\"", toml);
+        Assert.Contains("stun_servers = [\"udp.example.com:3478\"]", toml);
+        Assert.Contains("tcp_stun_servers = [\"tcp.example.com:3478\"]", toml);
+        Assert.Contains("stun_servers_v6 = [\"v6.example.com:3478\"]", toml);
+        Assert.Contains("[[port_forward]]", toml);
+        Assert.Contains("bind_addr = \"0.0.0.0:11011\"", toml);
+        Assert.Contains("dst_addr = \"192.168.94.33:11011\"", toml);
+        Assert.Contains("proto = \"tcp\"", toml);
+        Assert.Contains("comment = \"管理页面\"", toml);
+        Assert.Contains("[dns]", toml);
+        Assert.Contains("domain = \"mesh.test.\"", toml);
+        Assert.Contains("[[dns.zone]]", toml);
+        Assert.Contains("origin = \"mesh.test.\"", toml);
+        Assert.Contains("ttl = 60", toml);
+        Assert.Contains("records = [{ name = \"nas\", type = \"A\", value = \"10.0.0.8\" }", toml);
+        Assert.Contains("type = \"TXT\", value = \"\\\"local records\\\"\"", toml);
+        Assert.Contains("ttl = 120", toml);
+        Assert.Contains("data_compress_algo = \"Lzo\"", toml);
+        Assert.Contains("enable_udp_fec = true", toml);
+        Assert.Contains("enable_udp_fec_kcp = true", toml);
+        Assert.Contains("enable_udp_fec_quic = true", toml);
+
+        var read = NetworkConfigToml.Read(toml, "ET-1", "Display");
+
+        Assert.True(read.DhcpV6);
+        Assert.Equal("fd12::/64", read.DhcpV6Cidr);
+        Assert.Equal("Lzo", read.DataCompressAlgo);
+        Assert.True(read.EnableUdpFec);
+        Assert.True(read.EnableUdpFecKcp);
+        Assert.True(read.EnableUdpFecQuic);
+        Assert.Equal(original.StunServers, read.StunServers);
+        Assert.Equal(original.TcpStunServers, read.TcpStunServers);
+        Assert.Equal(original.StunServersV6, read.StunServersV6);
+        Assert.Equal(2, read.PortForwards.Count);
+        Assert.Equal("0.0.0.0:11011", read.PortForwards[0].BindAddr);
+        Assert.Equal("192.168.94.33:11011", read.PortForwards[0].DstAddr);
+        Assert.Equal("tcp", read.PortForwards[0].Proto);
+        Assert.Equal("管理页面", read.PortForwards[0].Comment);
+        Assert.Equal("udp", read.PortForwards[1].Proto);
+        Assert.Null(read.PortForwards[1].Comment);
+        Assert.True(read.AcceptDns);
+        Assert.Equal("mesh.test.", read.DnsDomain);
+        Assert.Equal(2, read.DnsZones.Count);
+        Assert.Equal("mesh.test.", read.DnsZones[0].Origin);
+        Assert.Equal(60, read.DnsZones[0].Ttl);
+        Assert.Equal(3, read.DnsZones[0].Records.Count);
+        Assert.Equal("nas", read.DnsZones[0].Records[0].Name);
+        Assert.Equal("A", read.DnsZones[0].Records[0].Type);
+        Assert.Equal("10.0.0.8", read.DnsZones[0].Records[0].Value);
+        Assert.Null(read.DnsZones[0].Records[0].Ttl);
+        Assert.Equal("\"local records\"", read.DnsZones[0].Records[1].Value);
+        Assert.Equal(120, read.DnsZones[0].Records[2].Ttl);
+        Assert.Null(read.DnsZones[1].Ttl);
+        Assert.Equal("@", read.DnsZones[1].Records[0].Name);
+        Assert.Equal("10 mail", read.DnsZones[1].Records[0].Value);
+    }
+
+    [Fact]
+    public void Write_Read_DhcpV6_Boolean_And_Default_Omission()
+    {
+        var enabled = new NetworkConfig { Hostname = "h", DhcpV6 = true };
+        var enabledToml = NetworkConfigToml.Write(enabled, includeInstanceName: false);
+        Assert.Contains("dhcpv6 = true", enabledToml);
+        var readEnabled = NetworkConfigToml.Read(enabledToml, "ET-1", "Display");
+        Assert.True(readEnabled.DhcpV6);
+        Assert.Equal("", readEnabled.DhcpV6Cidr);
+
+        var disabled = new NetworkConfig { Hostname = "h", DhcpV6 = false };
+        var disabledToml = NetworkConfigToml.Write(disabled, includeInstanceName: false);
+        Assert.DoesNotContain("dhcpv6", disabledToml);
+        var readDisabled = NetworkConfigToml.Read("dhcpv6 = false\n", "ET-1", "Display");
+        Assert.False(readDisabled.DhcpV6);
+        Assert.Equal("", readDisabled.DhcpV6Cidr);
     }
 
     [Fact]

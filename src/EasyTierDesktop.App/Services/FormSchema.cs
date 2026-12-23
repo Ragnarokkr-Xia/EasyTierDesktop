@@ -10,6 +10,8 @@ public enum FormFieldType
     StringList,
     ServerList,
     ProxyList,
+    DnsZoneList,
+    PortForwardList,
     TextArea,
 }
 
@@ -46,6 +48,12 @@ public static class FormSchema
     private static FormField ProxyList(string key) =>
         new(key, $"field.{key}", FormFieldType.ProxyList);
 
+    private static FormField DnsZoneList(string key) =>
+        new(key, $"field.{key}", FormFieldType.DnsZoneList);
+
+    private static FormField PortForwardList(string key) =>
+        new(key, $"field.{key}", FormFieldType.PortForwardList);
+
     public static IReadOnlyList<FormCard> Basic { get; } =
     [
         new FormCard(
@@ -58,6 +66,8 @@ public static class FormSchema
                 Password("networkSecret"),
                 Switch("dhcp"),
                 Text("ipv4"),
+                Switch("dhcpV6"),
+                Text("dhcpV6Cidr"),
                 Switch("latencyFirst"),
                 Switch("privateMode"),
                 ServerList("servers"),
@@ -82,6 +92,10 @@ public static class FormSchema
             "advanced",
             "card.transport",
             [
+                Select("dataCompressAlgo", "None", "Zstd", "Lzo"),
+                Switch("enableUdpFec"),
+                Switch("enableUdpFecKcp"),
+                Switch("enableUdpFecQuic"),
                 Switch("enableKcpProxy"),
                 Switch("disableKcpInput"),
                 Switch("enableQuicProxy"),
@@ -121,11 +135,32 @@ public static class FormSchema
             [
                 Switch("enableExitNode"),
                 Switch("systemForwarding"),
-                Switch("acceptDns"),
                 Select("defaultProtocol", "tcp", "udp", "ws", "wss"),
                 StringList("exitNodes"),
                 Switch("enableForeignNetworkWhitelist"),
                 StringList("foreignNetworkWhitelist"),
+            ]),
+        new FormCard(
+            "advanced",
+            "card.stun",
+            [
+                StringList("stunServers"),
+                StringList("tcpStunServers"),
+                StringList("stunServersV6"),
+            ]),
+        new FormCard(
+            "advanced",
+            "card.dns",
+            [
+                Switch("acceptDns"),
+                Text("dnsDomain"),
+                DnsZoneList("dnsZones"),
+            ]),
+        new FormCard(
+            "advanced",
+            "card.portForward",
+            [
+                PortForwardList("portForwards"),
             ]),
         new FormCard(
             "advanced",

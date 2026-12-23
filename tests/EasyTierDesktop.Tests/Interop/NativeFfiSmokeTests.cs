@@ -59,6 +59,61 @@ public class NativeFfiSmokeTests
     }
 
     [NativeFfiFact]
+    public async Task ParseConfig_Accepts_NewRuntimeOptions()
+    {
+        await using var runtime = new FfiRuntime();
+        var config = new NetworkConfig
+        {
+            InstanceName = "ET-options-" + Guid.NewGuid().ToString("N")[..8],
+            Hostname = "options-host",
+            NetworkName = "options-net",
+            NetworkSecret = "options-secret",
+            Dhcp = true,
+            DhcpV6 = true,
+            DhcpV6Cidr = "fd12::/64",
+            DataCompressAlgo = "Lzo",
+            EnableUdpFec = true,
+            EnableUdpFecKcp = true,
+            EnableUdpFecQuic = true,
+            StunServers = { "udp.example.com:3478" },
+            TcpStunServers = { "tcp.example.com:3478" },
+            StunServersV6 = { "v6.example.com:3478" },
+            PortForwards =
+            {
+                new PortForwardRule
+                {
+                    BindAddr = "127.0.0.1:18080",
+                    DstAddr = "10.0.0.2:80",
+                    Proto = "tcp",
+                    Comment = "web",
+                },
+            },
+            AcceptDns = true,
+            DnsDomain = "et.net.",
+            DnsZones =
+            {
+                new DnsZone
+                {
+                    Origin = "et.net.",
+                    Ttl = 60,
+                    Records =
+                    {
+                        new DnsRecord { Name = "nas", Type = "A", Value = "10.0.0.8" },
+                        new DnsRecord { Name = "nas", Type = "AAAA", Value = "fd00::8" },
+                        new DnsRecord { Name = "files", Type = "CNAME", Value = "nas" },
+                        new DnsRecord { Name = "info", Type = "TXT", Value = "\"local\"" },
+                        new DnsRecord { Name = "@", Type = "MX", Value = "10 mail" },
+                    },
+                },
+            },
+        };
+
+        var toml = NetworkConfigToml.Write(config, includeInstanceName: true);
+
+        await runtime.ParseConfigAsync(toml);
+    }
+
+    [NativeFfiFact]
     public async Task Run_NoTun_Instance_Then_Collect_Then_Delete()
     {
         await using var runtime = new FfiRuntime();
