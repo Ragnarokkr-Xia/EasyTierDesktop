@@ -754,7 +754,7 @@ public sealed class BackendHost : IAsyncDisposable
             return plus > 0 ? informational[..plus] : informational;
         }
 
-        return assembly.GetName().Version?.ToString() ?? "1.2.0";
+        return assembly.GetName().Version?.ToString() ?? "1.3.0";
     }
 
     private static bool IsPrivileged()
