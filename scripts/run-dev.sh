@@ -36,7 +36,7 @@ if [ ! -f "$BACKEND_BIN" ]; then
 fi
 
 if [ -z "${EASYTIER_FFI_PATH:-}" ] && [ ! -f "$(dirname "$BACKEND_BIN")/libeasytier_ffi.so" ] && [ ! -f "$(dirname "$BACKEND_BIN")/libeasytier_ffi.dylib" ] && [ ! -f "$(dirname "$BACKEND_BIN")/easytier_ffi.dll" ]; then
-    echo "warning: native EasyTier FFI library not found next to the backend; run 'bash scripts/fetch-ffi.sh' (or 'pwsh scripts/fetch-ffi.ps1' on Windows) or set EASYTIER_FFI_PATH." >&2
+    echo "warning: native EasyTier FFI library not found next to the backend; run 'bash scripts/build-ffi.sh' or set EASYTIER_FFI_PATH." >&2
 fi
 
 export EASYTIER_DESKTOP_BACKEND="$BACKEND_BIN"

@@ -1,9 +1,9 @@
 /**
  * @file easytier_ffi.h
- * @brief Reference C ABI for the EasyTier FFI library, version 2.7.1.
+ * @brief Reference C ABI for the EasyTier FFI library, version 2.7.2.
  *
- * Reconstructed from the authoritative EasyTier upstream tag v2.7.1
- * (commit 0d9c52b169dc2112687ddefcf571cd01d383193c), files under
+ * Reconstructed from the authoritative EasyTier upstream tag v2.7.2
+ * (commit 2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c), files under
  * easytier-contrib/easytier-ffi/src/ (lib.rs, config_server.rs, types.rs,
  * instance_api.rs, json_rpc.rs, error.rs), and cross-checked against the
  * EasyTier 2.6.4 header from qteasytier/qtet-daemon for unchanged functions.
@@ -25,8 +25,8 @@
  *   re-entrant calls from the callback thread are rejected.
  * - event_json is valid only for the duration of the callback; copy it
  *   synchronously if it must be retained.
- * - v2.7.1 exports no version symbol; the managed layer reports the pinned
- *   library version ("2.7.1") when loaded and "unavailable" otherwise.
+ * - v2.7.2 exports no version symbol; the managed layer reports the pinned
+ *   library version ("2.7.2") when loaded and "unavailable" otherwise.
  * - The optional data-plane API (compiled with the ffi-dataplane feature) is
  *   intentionally not declared here; this application does not use it.
  */
@@ -195,7 +195,7 @@ int start_config_server_client(
  *
  * Stops the client, removes instances tracked as remote config-server
  * instances, waits for in-flight callback delivery when safe to do so, and
- * releases the config-server/data-plane mutual exclusion state. In v2.7.1 the
+ * releases the config-server/data-plane mutual exclusion state. In v2.7.2 the
  * client is torn down and marked inactive even if deleting managed instances
  * partially fails.
  *

@@ -41,7 +41,7 @@ public sealed class FakeFfiRuntime : IFfiRuntime
 
     public bool IsAvailable { get; set; } = true;
     public string? UnavailableReason { get; set; }
-    public string Version { get; set; } = "2.7.1-fake";
+    public string Version { get; set; } = "2.7.2-fake";
     public bool ConfigServerConnected { get; set; }
     public bool ConfigServerStarted { get; private set; }
     public bool Disposed { get; private set; }

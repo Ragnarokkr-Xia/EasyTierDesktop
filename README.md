@@ -5,7 +5,7 @@ English | [简体中文](README.zh-CN.md)
 EasyTier Desktop is a cross-platform desktop client for [EasyTier](https://github.com/EasyTier/EasyTier), written in C# on .NET 11.
 
 - **Frontend:** a separate desktop process built with [AwAUI](https://github.com/AwAUI/AwAUI) 0.3.3 and [AwA.Arc](https://github.com/AwAUI/AwA.Arc) (`AwAUI.Arc` 0.3.2) controls and icons (`ArcIcons`).
-- **Backend:** a separate C# process that owns configuration storage (SQLite), application logs, runtime state, and embeds EasyTier through the native `libeasytier_ffi` 2.7.1 library.
+- **Backend:** a separate C# process that owns configuration storage (SQLite), application logs, runtime state, and embeds EasyTier through the native `libeasytier_ffi` 2.7.2 library.
 - **IPC:** the frontend and backend talk over a local socket (Unix domain socket on Linux/macOS, named pipe on Windows with a configurable name and optional ACL) using a custom length-prefixed JSON protocol.
 - **Pages:** Network, Logs, Config Server, and Settings. Theme (auto/light/dark) and language (system, `zh-CN`, `zh-TW`, `en`) can be switched from the left icon rail.
 
@@ -23,38 +23,34 @@ This project uses [QtEasyTier](https://github.com/qteasytier/qt-easy-tier) as a 
 **Differences**
 
 - Frontend is built with AwAUI + AwA.Arc controls (C#/.NET 11) with its own visual design, rather than Qt/QML.
-- Backend is a separate C# process embedding the native EasyTier FFI library (`libeasytier_ffi` 2.7.1), rather than a Qt daemon or a JSON-RPC socket interface; frontend/backend IPC uses a custom length-prefixed JSON protocol over Unix domain sockets or Windows named pipes.
+- Backend is a separate C# process embedding the native EasyTier FFI library (`libeasytier_ffi` 2.7.2), rather than a Qt daemon or a JSON-RPC socket interface; frontend/backend IPC uses a custom length-prefixed JSON protocol over Unix domain sockets or Windows named pipes.
 - Additional backend/platform features: SQLite-backed reconnect cache, rolling file logs, corrupt-database recovery, configurable Unix socket permissions and Windows pipe name/ACL, and frontend reconnect/resync.
 
 ## Prerequisites
 
 - **.NET SDK 11 or newer** to build, and the .NET 11 runtime to run. All projects target `net11.0`.
-- **Network access** to download the pinned native FFI archive unless you provide it yourself (see `EASYTIER_FFI_PATH` below).
-- **Supported platforms:** Linux (x86_64/aarch64), Windows (x86_64/arm64), macOS (x86_64/arm64). The FFI fetch script supports Linux and macOS; the PowerShell script supports Windows, macOS, and Linux. Linux x86_64 is the platform used for end-to-end verification in this repository.
+- **Rust 1.95 or newer**, `git`, `protoc`, and a C toolchain to build the native EasyTier FFI library from upstream source. On Linux, `clang`, `llvm`, `lld`, and `mold` are recommended (the build script falls back to `lld` or `bfd` when `mold` is unavailable).
+- **Network access** to fetch the pinned EasyTier source tag unless you provide a prebuilt library yourself (see `EASYTIER_FFI_PATH` below).
+- **Supported platforms:** Linux (x86_64/aarch64), Windows (x86_64/arm64), macOS (x86_64/arm64). The FFI build script supports Linux and macOS; the CI and release workflows build and test on Linux. Linux x86_64 is the platform used for end-to-end verification in this repository.
 - **No root/Administrator required** for building, tests, configuration editing, logs, settings, Config Server management calls, or `no_tun = true` instances. Real TUN creation needs root on Linux or Administrator on Windows.
 
 ## Getting started
 
 All commands below run from the repository root.
 
-### 1. Fetch the native EasyTier FFI library
+### 1. Build the native EasyTier FFI library
 
 Linux/macOS:
 
 ```bash
-bash scripts/fetch-ffi.sh
+bash scripts/build-ffi.sh
 ```
 
-Windows (PowerShell 7+):
+The script shallow-fetches the pinned EasyTier upstream tag **v2.7.2** from `https://github.com/EasyTier/EasyTier` into `native/.easytier-ffi-build`, builds the `easytier-ffi` crate with `cargo build --release --package easytier-ffi`, and installs the resulting shared library (`libeasytier_ffi.so` or `libeasytier_ffi.dylib`) into `native/`. The build directory and binary are gitignored; MSBuild copies the library into the backend and test output directories when present. Re-running the script reuses the cached checkout and Cargo target directory, so rebuilds are incremental. The first build needs network access to fetch the source and Cargo dependencies and may take several minutes.
 
-```powershell
-pwsh scripts/fetch-ffi.ps1
-```
-
-The script downloads the pinned EasyTier FFI **v2.7.1** release archive from `https://github.com/710850609/easytier-ffi` for the current platform/architecture, verifies the library against the archive's `.sha256` sidecar, and installs it into `native/` (`libeasytier_ffi.so`, `libeasytier_ffi.dylib`, or `easytier_ffi.dll`). The binary is gitignored and is copied into the backend and test output directories by MSBuild when present. Re-running the script is safe (it re-verifies and reinstalls the library) but downloads the archive from GitHub again, so network access is required on each run.
-
-- Override the download base (for mirrors/tests) with `EASYTIER_FFI_BASE_URL`.
-- Override the version with `EASYTIER_FFI_VERSION` (the product is designed and tested against 2.7.1).
+- Override the EasyTier tag or ref with `EASYTIER_VERSION` (default `v2.7.2`; the product is designed and tested against 2.7.2).
+- Override the upstream repository (for mirrors) with `EASYTIER_REPO_URL`.
+- Override the build directory with `EASYTIER_FFI_BUILD_DIR` or the Cargo target directory with `EASYTIER_FFI_TARGET_DIR`.
 - To use a pre-installed library instead, set `EASYTIER_FFI_PATH=/path/to/libeasytier_ffi.so` (or `.dylib`/`.dll`); the backend loads that file if it exists.
 
 ### 2. Build and test
@@ -80,7 +76,7 @@ dotnet test tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj
 bash scripts/run-dev.sh [app arguments...]
 ```
 
-`scripts/run-dev.sh` builds the backend and app (Debug by default; override with `CONFIGURATION=Release`), resolves the built backend executable, sets `EASYTIER_DESKTOP_BACKEND` to it, and launches the app with any arguments you pass. Environment overrides such as `EASYTIER_DESKTOP_SOCKET`, `EASYTIER_DESKTOP_DATA_DIR`, and `EASYTIER_FFI_PATH` are passed through. If the native library is missing it prints a hint to run `scripts/fetch-ffi.sh` (the backend still starts and reports FFI as unavailable). Run it without root.
+`scripts/run-dev.sh` builds the backend and app (Debug by default; override with `CONFIGURATION=Release`), resolves the built backend executable, sets `EASYTIER_DESKTOP_BACKEND` to it, and launches the app with any arguments you pass. Environment overrides such as `EASYTIER_DESKTOP_SOCKET`, `EASYTIER_DESKTOP_DATA_DIR`, and `EASYTIER_FFI_PATH` are passed through. If the native library is missing it prints a hint to run `scripts/build-ffi.sh` (the backend still starts and reports FFI as unavailable). Run it without root.
 
 #### Option B: start the backend manually, then the app
 
@@ -269,17 +265,17 @@ Data directory contents:
 
 ## Native FFI details
 
-- Backend integration uses the native **EasyTier FFI v2.7.1** library from `https://github.com/710850609/easytier-ffi` (licensed LGPL-3.0). Its ABI baseline is EasyTier upstream tag `v2.7.1` (`0d9c52b169dc2112687ddefcf571cd01d383193c`).
-- `scripts/fetch-ffi.sh` and `scripts/fetch-ffi.ps1` download the matching release asset `easytier-ffi-<platform>-<arch>-v2.7.1.tar.gz`, require the archive's `.sha256` sidecar, verify the library SHA-256, and copy the shared library into `native/`.
-- `native/include/easytier_ffi.h` is a checked-in reference header reconstructed from the upstream v2.7.1 FFI sources and cross-checked against the EasyTier v2.6.4 FFI header for unchanged functions. It is documentation for the managed P/Invoke layer and is not compiled.
+- Backend integration uses the native **EasyTier FFI** library built from EasyTier upstream **v2.7.2** (commit `2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c`, licensed LGPL-3.0). The `easytier-ffi` crate lives in the upstream repository under `easytier-contrib/easytier-ffi`.
+- `scripts/build-ffi.sh` fetches the pinned EasyTier tag, builds `easytier-ffi` in Release mode, and copies `libeasytier_ffi.so` or `libeasytier_ffi.dylib` into `native/`.
+- `native/include/easytier_ffi.h` is a checked-in reference header reconstructed from the upstream v2.7.2 FFI sources (the FFI C ABI is unchanged from v2.7.1) and cross-checked against the EasyTier v2.6.4 FFI header for unchanged functions. It is documentation for the managed P/Invoke layer and is not compiled.
 - If the library is missing or fails to load, the backend still starts; non-FFI features (config list/edit, logs, settings) remain usable and FFI-dependent operations return `ffi_unavailable`. Set `EASYTIER_FFI_PATH` (or `--ffi`) to point at a custom library.
 - The callback from the FFI library never calls FFI directly; events are queued and processed asynchronously, and FFI calls are serialized through `IFfiRuntime`.
 - The backend exposes its own local IPC protocol described above; no other management socket protocol is used.
 
 ## Automated builds and releases
 
-- Pushes to `main`, pull requests, and manual runs execute the CI workflow (`.github/workflows/ci.yml`): fetch native FFI, build, and run tests.
-- Pushing a version tag (`v*`) runs `.github/workflows/release.yml`: it tests on Linux, builds Release packages on Linux/Windows/macOS, uploads artifacts, and creates a GitHub Release with `EasyTierDesktop-linux.tar.gz`, `EasyTierDesktop-windows.zip`, `EasyTierDesktop-macos.tar.gz`, and `SHA256SUMS.txt`.
+- Pushes to `main`, pull requests, and manual runs execute the CI workflow (`.github/workflows/ci.yml`): build the native FFI from upstream EasyTier source, build the solution, and run tests on Linux.
+- Pushing a version tag (`v*`) runs `.github/workflows/release.yml`: it tests on Linux, builds the Linux Release package, uploads the artifact, and creates a GitHub Release with `EasyTierDesktop-linux.tar.gz` and `SHA256SUMS.txt`.
 
 ```bash
 git tag v0.1.0

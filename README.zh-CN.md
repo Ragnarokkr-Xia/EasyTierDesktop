@@ -5,7 +5,7 @@
 EasyTier Desktop 是一个跨平台的 [EasyTier](https://github.com/EasyTier/EasyTier) 桌面客户端，使用 C# 与 .NET 11 编写。
 
 - **前端：** 独立的桌面进程，使用 [AwAUI](https://github.com/AwAUI/AwAUI) 0.3.3 与 [AwA.Arc](https://github.com/AwAUI/AwA.Arc)（`AwAUI.Arc` 0.3.2）控件和图标（`ArcIcons`）构建。
-- **后端：** 独立的 C# 进程，负责配置存储（SQLite）、应用日志、运行时状态，并通过原生 `libeasytier_ffi` 2.7.1 库嵌入 EasyTier。
+- **后端：** 独立的 C# 进程，负责配置存储（SQLite）、应用日志、运行时状态，并通过原生 `libeasytier_ffi` 2.7.2 库嵌入 EasyTier。
 - **IPC：** 前后端通过本地套接字通信（Linux/macOS 上为 Unix domain socket，Windows 上为名称和 ACL 可配置的命名管道），使用自定义的长度前缀 JSON 协议。
 - **页面：** 网络配置、日志、配置服务端、设置。主题（auto/light/dark）和语言（system、`zh-CN`、`zh-TW`、`en`）可从左侧图标栏切换。
 
@@ -23,38 +23,34 @@ EasyTier Desktop 是一个跨平台的 [EasyTier](https://github.com/EasyTier/Ea
 **不同之处**
 
 - 前端使用 AwAUI + AwA.Arc 控件（C#/.NET 11）构建，拥有独立的视觉设计，而不是 Qt/QML。
-- 后端是独立的 C# 进程并嵌入原生 EasyTier FFI 库（`libeasytier_ffi` 2.7.1），而不是 Qt daemon 或 JSON-RPC socket 接口；前后端 IPC 使用基于 Unix domain socket 或 Windows 命名管道的自定义长度前缀 JSON 协议。
+- 后端是独立的 C# 进程并嵌入原生 EasyTier FFI 库（`libeasytier_ffi` 2.7.2），而不是 Qt daemon 或 JSON-RPC socket 接口；前后端 IPC 使用基于 Unix domain socket 或 Windows 命名管道的自定义长度前缀 JSON 协议。
 - 额外后端/平台特性：基于 SQLite 的重连缓存、滚动文件日志、损坏数据库恢复、可配置的 Unix socket 权限和 Windows 管道名称/ACL，以及前端重连与重同步。
 
 ## 前置条件
 
 - **.NET SDK 11 或更高版本**用于构建，**.NET 11 运行时**用于运行。所有项目目标框架均为 `net11.0`。
-- **网络访问**：用于下载固定版本的原生 FFI 归档，除非你自行提供（见下文 `EASYTIER_FFI_PATH`）。
-- **支持平台：** Linux（x86_64/aarch64）、Windows（x86_64/arm64）、macOS（x86_64/arm64）。FFI 获取脚本支持 Linux 和 macOS；PowerShell 脚本支持 Windows、macOS 和 Linux。Linux x86_64 是本仓库用于端到端验证的平台。
+- **Rust 1.95 或更高版本**、`git`、`protoc` 以及 C 工具链，用于从上游源码构建原生 EasyTier FFI 库。Linux 上推荐安装 `clang`、`llvm`、`lld`、`mold`（`mold` 不可用时构建脚本会回退到 `lld` 或 `bfd`）。
+- **网络访问**：用于拉取固定版本的 EasyTier 源码标签，除非你自行提供预编译库（见下文 `EASYTIER_FFI_PATH`）。
+- **支持平台：** Linux（x86_64/aarch64）、Windows（x86_64/arm64）、macOS（x86_64/arm64）。FFI 构建脚本支持 Linux 和 macOS；CI 和发布工作流在 Linux 上构建和测试。Linux x86_64 是本仓库用于端到端验证的平台。
 - **构建、测试、配置编辑、日志、设置、Config Server 管理调用以及 `no_tun = true` 实例均不需要 root/Administrator 权限。** 真实 TUN 创建在 Linux 上需要 root，在 Windows 上需要 Administrator。
 
 ## 快速开始
 
 以下所有命令都应从仓库根目录运行。
 
-### 1. 获取原生 EasyTier FFI 库
+### 1. 构建原生 EasyTier FFI 库
 
 Linux/macOS：
 
 ```bash
-bash scripts/fetch-ffi.sh
+bash scripts/build-ffi.sh
 ```
 
-Windows（PowerShell 7+）：
+脚本会从 `https://github.com/EasyTier/EasyTier` 浅拉取固定版本 EasyTier 上游标签 **v2.7.2** 到 `native/.easytier-ffi-build`，执行 `cargo build --release --package easytier-ffi` 构建 `easytier-ffi` crate，并把生成的动态库（`libeasytier_ffi.so` 或 `libeasytier_ffi.dylib`）安装到 `native/`。构建目录和二进制文件已被 gitignore；当库存在时 MSBuild 会将其复制到后端和测试输出目录。重复运行脚本会复用缓存的源码检出和 Cargo target 目录，因此重建是增量的。首次构建需要联网拉取源码和 Cargo 依赖，可能需要几分钟。
 
-```powershell
-pwsh scripts/fetch-ffi.ps1
-```
-
-脚本会从 `https://github.com/710850609/easytier-ffi` 下载当前平台/架构对应的固定版本 EasyTier FFI **v2.7.1** 发布归档，使用归档中的 `.sha256` 校验文件验证库文件，并安装到 `native/`（`libeasytier_ffi.so`、`libeasytier_ffi.dylib` 或 `easytier_ffi.dll`）。二进制文件已被 gitignore，当它存在时会被 MSBuild 复制到后端和测试输出目录。重复运行脚本是安全的（会重新校验并安装），但每次都会重新从 GitHub 下载归档，因此需要网络访问。
-
-- 可用 `EASYTIER_FFI_BASE_URL` 覆盖下载地址（用于镜像/测试）。
-- 可用 `EASYTIER_FFI_VERSION` 覆盖版本（本产品针对 2.7.1 设计和测试）。
+- 可用 `EASYTIER_VERSION` 覆盖 EasyTier 标签或 ref（默认 `v2.7.2`；本产品针对 2.7.2 设计和测试）。
+- 可用 `EASYTIER_REPO_URL` 覆盖上游仓库地址（用于镜像）。
+- 可用 `EASYTIER_FFI_BUILD_DIR` 覆盖构建目录，或用 `EASYTIER_FFI_TARGET_DIR` 覆盖 Cargo target 目录。
 - 如果已有预安装的库，可设置 `EASYTIER_FFI_PATH=/path/to/libeasytier_ffi.so`（或 `.dylib`/`.dll`），后端会优先加载该文件。
 
 ### 2. 构建与测试
@@ -80,7 +76,7 @@ dotnet test tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj
 bash scripts/run-dev.sh [应用参数...]
 ```
 
-`scripts/run-dev.sh` 会构建后端和应用（默认 Debug，可用 `CONFIGURATION=Release` 覆盖），定位构建出的后端可执行文件，将其设置为 `EASYTIER_DESKTOP_BACKEND`，并带上你传入的参数启动应用。`EASYTIER_DESKTOP_SOCKET`、`EASYTIER_DESKTOP_DATA_DIR` 和 `EASYTIER_FFI_PATH` 等环境变量会被传递。如果原生库缺失，脚本会提示运行 `scripts/fetch-ffi.sh`（后端仍可启动并报告 FFI 不可用）。请不要使用 root 运行。
+`scripts/run-dev.sh` 会构建后端和应用（默认 Debug，可用 `CONFIGURATION=Release` 覆盖），定位构建出的后端可执行文件，将其设置为 `EASYTIER_DESKTOP_BACKEND`，并带上你传入的参数启动应用。`EASYTIER_DESKTOP_SOCKET`、`EASYTIER_DESKTOP_DATA_DIR` 和 `EASYTIER_FFI_PATH` 等环境变量会被传递。如果原生库缺失，脚本会提示运行 `scripts/build-ffi.sh`（后端仍可启动并报告 FFI 不可用）。请不要使用 root 运行。
 
 #### 方式 B：手动启动后端，再启动应用
 
@@ -269,17 +265,17 @@ EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/
 
 ## 原生 FFI 详情
 
-- 后端集成使用来自 `https://github.com/710850609/easytier-ffi` 的原生 **EasyTier FFI v2.7.1** 库（LGPL-3.0 许可）。其 ABI 基线为 EasyTier 上游标签 `v2.7.1`（`0d9c52b169dc2112687ddefcf571cd01d383193c`）。
-- `scripts/fetch-ffi.sh` 和 `scripts/fetch-ffi.ps1` 下载匹配的发布资源 `easytier-ffi-<platform>-<arch>-v2.7.1.tar.gz`，要求归档内包含 `.sha256` 侧车文件，校验库文件 SHA-256，并把动态库复制到 `native/`。
-- `native/include/easytier_ffi.h` 是检入仓库的参考头文件，基于上游 v2.7.1 FFI 源码重建，并针对未变函数与 EasyTier v2.6.4 FFI 头文件交叉核对。它仅作为托管 P/Invoke 层的文档，不参与编译。
+- 后端集成使用从 EasyTier 上游 **v2.7.2** 源码构建的原生 **EasyTier FFI** 库（commit `2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c`，LGPL-3.0 许可）。`easytier-ffi` crate 位于上游仓库的 `easytier-contrib/easytier-ffi`。
+- `scripts/build-ffi.sh` 拉取固定 EasyTier 标签，以 Release 模式构建 `easytier-ffi`，并把 `libeasytier_ffi.so` 或 `libeasytier_ffi.dylib` 复制到 `native/`。
+- `native/include/easytier_ffi.h` 是检入仓库的参考头文件，基于上游 v2.7.2 FFI 源码重建（FFI C ABI 与 v2.7.1 相比没有变化），并针对未变函数与 EasyTier v2.6.4 FFI 头文件交叉核对。它仅作为托管 P/Invoke 层的文档，不参与编译。
 - 如果库缺失或加载失败，后端仍会启动；非 FFI 功能（配置列表/编辑、日志、设置）仍可用，依赖 FFI 的操作返回 `ffi_unavailable`。可设置 `EASYTIER_FFI_PATH`（或 `--ffi`）指向自定义库。
 - FFI 回调永远不会直接调用 FFI；事件会排队并异步处理，所有 FFI 调用通过 `IFfiRuntime` 串行化。
 - 后端暴露上述自定义本地 IPC 协议；不使用其他管理 socket 协议。
 
 ## 自动构建与发布
 
-- 推送到 `main`、Pull Request 以及手动运行会执行 CI 工作流（`.github/workflows/ci.yml`）：获取原生 FFI、构建并运行测试。
-- 推送版本标签（`v*`）会执行 `.github/workflows/release.yml`：在 Linux 上运行测试，在 Linux/Windows/macOS 上构建 Release 包并上传 artifacts，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz`、`EasyTierDesktop-windows.zip`、`EasyTierDesktop-macos.tar.gz` 和 `SHA256SUMS.txt`。
+- 推送到 `main`、Pull Request 以及手动运行会执行 CI 工作流（`.github/workflows/ci.yml`）：从 EasyTier 上游源码构建原生 FFI，构建解决方案并在 Linux 上运行测试。
+- 推送版本标签（`v*`）会执行 `.github/workflows/release.yml`：在 Linux 上运行测试、构建 Linux Release 包并上传 artifact，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz` 和 `SHA256SUMS.txt`。
 
 ```bash
 git tag v0.1.0

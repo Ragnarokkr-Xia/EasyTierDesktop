@@ -36,7 +36,7 @@ public sealed class FakeBackendClient : IBackendClient
     {
         BackendVersion = "1.1.0",
         Protocol = WireProtocol.ProtocolVersion,
-        FfiVersion = "2.7.1",
+        FfiVersion = "2.7.2",
         FfiLoaded = true,
         Privileged = false,
         SocketPath = "/tmp/fake-backend.sock",

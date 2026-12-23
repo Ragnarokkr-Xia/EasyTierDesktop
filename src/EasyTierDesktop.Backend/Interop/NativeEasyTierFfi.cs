@@ -59,9 +59,9 @@ internal sealed class NativeEasyTierFfi : INativeFfi
 {
     private const string LibraryName = "easytier_ffi";
 
-    // EasyTier v2.7.1 lib.rs exports no version function, so the pinned ABI
+    // EasyTier v2.7.2 lib.rs exports no version function, so the pinned ABI
     // version is reported when the library loads and "unavailable" otherwise.
-    private const string PinnedVersion = "2.7.1";
+    private const string PinnedVersion = "2.7.2";
     private const string EnvPathVariable = "EASYTIER_FFI_PATH";
 
     private static readonly object ResolverSync = new();

@@ -59,6 +59,7 @@ nunit-*.xml
 native/*.so
 native/*.dylib
 native/*.dll
+native/.easytier-ffi-build/
 *.db
 *.db-wal
 *.db-shm

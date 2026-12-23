@@ -245,7 +245,7 @@ public class CommandRouterTests
         var info = Payload<SystemInfo>(response);
         Assert.Equal("9.9.9-test", info.BackendVersion);
         Assert.Equal(WireProtocol.ProtocolVersion, info.Protocol);
-        Assert.Equal("2.7.1-fake", info.FfiVersion);
+        Assert.Equal("2.7.2-fake", info.FfiVersion);
         Assert.True(info.FfiLoaded);
         Assert.True(info.Privileged);
         Assert.Equal(f.Paths.SocketPath, info.SocketPath);

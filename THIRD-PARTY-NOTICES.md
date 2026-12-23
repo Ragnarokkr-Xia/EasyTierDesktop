@@ -57,13 +57,12 @@ CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION W
 OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### EasyTier FFI v2.7.1 and EasyTier upstream v2.7.1 (LGPL-3.0)
+### EasyTier FFI and EasyTier upstream v2.7.2 (LGPL-3.0)
 
-- Native library: `libeasytier_ffi.so` / `libeasytier_ffi.dylib` / `easytier_ffi.dll`, downloaded separately by `scripts/fetch-ffi.sh` or `scripts/fetch-ffi.ps1` (not committed to this repository).
-- Distribution: https://github.com/710850609/easytier-ffi (release v2.7.1)
-- ABI baseline: EasyTier upstream tag `v2.7.1` (commit `0d9c52b169dc2112687ddefcf571cd01d383193c`), https://github.com/EasyTier/EasyTier
+- Native library: `libeasytier_ffi.so` / `libeasytier_ffi.dylib`, built separately from upstream EasyTier source by `scripts/build-ffi.sh` (not committed to this repository).
+- Source: https://github.com/EasyTier/EasyTier (tag `v2.7.2`, commit `2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c`), crate `easytier-contrib/easytier-ffi`
 - License: GNU Lesser General Public License v3.0 (LGPL-3.0); see `LICENSE` for the license text.
-- The reference C header `native/include/easytier_ffi.h` is a documentation reconstruction from the upstream v2.7.1 FFI sources and cross-checked against the 2.6.4 header from `qteasytier/qtet-daemon`; it carries no separate license grant beyond the upstream project's license.
+- The reference C header `native/include/easytier_ffi.h` is a documentation reconstruction from the upstream v2.7.2 FFI sources (the FFI C ABI is unchanged from v2.7.1) and cross-checked against the 2.6.4 header from `qteasytier/qtet-daemon`; it carries no separate license grant beyond the upstream project's license.
 
 ### Microsoft.Data.Sqlite 10.0.16 (MIT) and SQLite (Public Domain)
 
@@ -149,7 +148,7 @@ Applies to Tomlyn 2.11.6. License text: https://github.com/xoofx/Tomlyn/blob/mai
 
 ### GNU Lesser General Public License v3.0
 
-Applies to this project and to EasyTier FFI v2.7.1. The full license text is in `LICENSE`.
+Applies to this project and to EasyTier FFI. The full license text is in `LICENSE`.
 
 ### ISC License
 
