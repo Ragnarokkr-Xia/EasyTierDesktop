@@ -173,6 +173,40 @@ public class AppStoreTests
     }
 
     [Fact]
+    public async Task ConnectBackendAsync_AfterStop_ReconnectsAndResyncs()
+    {
+        var fake = new FakeBackendClient();
+        await using var store = new AppStore(fake);
+        await store.InitializeAsync();
+        await store.StopBackendAsync();
+        Assert.Equal(ConnectionState.Disconnected, store.Connection.Value);
+        Assert.Null(store.SystemInfo.Value);
+
+        await store.ConnectBackendAsync();
+
+        Assert.Equal(ConnectionState.Connected, store.Connection.Value);
+        Assert.Equal(2, fake.EnsureConnectedCalls);
+        Assert.NotNull(store.SystemInfo.Value);
+        Assert.Null(store.ErrorMessage.Value);
+    }
+
+    [Fact]
+    public async Task ConnectBackendAsync_Failure_SetsErrorState()
+    {
+        var fake = new FakeBackendClient();
+        await using var store = new AppStore(fake, reconnectInterval: TimeSpan.FromMinutes(1));
+        await store.InitializeAsync();
+        await store.StopBackendAsync();
+        fake.EnsureConnectedException = new DomainException(ErrorCodes.IoError, "backend unavailable");
+
+        await store.ConnectBackendAsync();
+
+        Assert.Equal(ConnectionState.Error, store.Connection.Value);
+        Assert.Equal("backend unavailable", store.ErrorMessage.Value);
+        Assert.True(store.Busy.Value == false);
+    }
+
+    [Fact]
     public async Task StopBackendAsync_Failure_KeepsConnectionAndShowsError()
     {
         var fake = new FakeBackendClient

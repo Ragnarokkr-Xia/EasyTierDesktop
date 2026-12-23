@@ -188,4 +188,35 @@ public class StatusBarTests
         Assert.Empty(host.FindAll(element =>
             string.Equals(element.GetAttribute("data-slot"), "arc-hold-to-confirm", StringComparison.Ordinal)));
     }
+
+    [Fact]
+    public async Task ClickDisconnectedBackend_AttemptsConnection()
+    {
+        var fake = new FakeBackendClient();
+        await using var store = new AppStore(fake);
+        await store.InitializeAsync();
+        await store.StopBackendAsync();
+        Assert.Equal(ConnectionState.Disconnected, store.Connection.Value);
+        Assert.Equal(1, fake.EnsureConnectedCalls);
+
+        using var host = new HeadlessHost();
+        host.Mount(() => new StatusBar { Store = store });
+
+        var trigger = Assert.Single(host.FindAll(element =>
+            (element.GetAttribute("class") ?? "").Contains("status-backend-trigger", StringComparison.Ordinal)));
+        host.Click(trigger);
+
+        for (var i = 0; i < 100 && store.Connection.Value != ConnectionState.Connected; i++)
+        {
+            await Task.Delay(10);
+            host.Frame();
+        }
+
+        host.Frame();
+        Assert.Equal(2, fake.EnsureConnectedCalls);
+        Assert.Equal(ConnectionState.Connected, store.Connection.Value);
+        Assert.NotNull(store.SystemInfo.Value);
+        Assert.Empty(host.FindAll(element =>
+            string.Equals(element.GetAttribute("data-slot"), "arc-hold-to-confirm", StringComparison.Ordinal)));
+    }
 }

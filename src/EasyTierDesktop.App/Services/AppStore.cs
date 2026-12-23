@@ -148,6 +148,42 @@ public sealed class AppStore : IAsyncDisposable
         }
     }
 
+    public async Task ConnectBackendAsync()
+    {
+        if (_disposed ||
+            Connection.Value is ConnectionState.Connected or ConnectionState.Connecting)
+        {
+            return;
+        }
+
+        EnterBusy();
+        try
+        {
+            _backendStopped = false;
+            await StopReconnectLoopAsync();
+            Connection.Value = ConnectionState.Connecting;
+            ErrorMessage.Value = null;
+            _connectionError = null;
+            try
+            {
+                await _client.EnsureConnectedAsync();
+                await ResyncCoreAsync();
+                Connection.Value = ConnectionState.Connected;
+                ClearConnectionError();
+            }
+            catch (Exception ex)
+            {
+                Connection.Value = ConnectionState.Error;
+                SetConnectionError(ex);
+                EnsureReconnectLoop();
+            }
+        }
+        finally
+        {
+            ExitBusy();
+        }
+    }
+
     public async Task StopBackendAsync()
     {
         if (_disposed)

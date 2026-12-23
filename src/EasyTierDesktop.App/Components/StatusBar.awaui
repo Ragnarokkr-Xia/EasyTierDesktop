@@ -11,6 +11,17 @@
                 <text class="status-text">@Store.T("status.backend") @Store.T(ConnectionKey())</text>
             </Button>
         }
+        else if (CanConnectBackend)
+        {
+            <Button Variant="ButtonVariant.Text"
+                    Size="ControlSize.Small"
+                    Class="status-backend-trigger"
+                    aria-label="@Store.T("backend.connect.action")"
+                    OnClick="_ => ConnectBackend()">
+                <div class="@ConnectionDotClass()"></div>
+                <text class="status-text">@Store.T("status.backend") @Store.T(ConnectionKey())</text>
+            </Button>
+        }
         else
         {
             <div class="status-item">
@@ -84,6 +95,14 @@
     readonly State<bool> _stopDialogOpen = new(false);
 
     bool IsBackendConnected => Store.Connection.Value == ConnectionState.Connected;
+
+    bool CanConnectBackend =>
+        Store.Connection.Value is ConnectionState.Disconnected or ConnectionState.Error;
+
+    void ConnectBackend()
+    {
+        _ = Store.ConnectBackendAsync();
+    }
 
     void ConfirmStopBackend()
     {

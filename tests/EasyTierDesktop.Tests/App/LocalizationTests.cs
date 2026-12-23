@@ -52,6 +52,7 @@ public class LocalizationTests
         "status.connecting",
         "status.disconnected",
         "status.error",
+        "backend.connect.action",
         "backend.stop.action",
         "backend.stop.title",
         "backend.stop.message",
