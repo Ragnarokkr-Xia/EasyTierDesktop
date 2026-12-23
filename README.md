@@ -28,7 +28,7 @@ This project uses [QtEasyTier](https://github.com/qteasytier/qt-easy-tier) as a 
 
 ## Prerequisites
 
-- **.NET SDK 11 or newer** to build, and the .NET 11 runtime to run. All projects target `net11.0`.
+- **.NET SDK 11 or newer** to build, and the .NET 11 runtime to run development (framework-dependent) builds. All projects target `net11.0`. Release publishes use NativeAOT (`PublishAot` is enabled for the app and backend), so the published Linux executables do not require a .NET runtime; NativeAOT publishing on Linux needs `clang` and `zlib1g-dev`.
 - **Rust 1.95 or newer**, `git`, `protoc`, and a C toolchain to build the native EasyTier FFI library from upstream source. On Linux, `clang`, `llvm`, `lld`, and `mold` are recommended (the build script falls back to `lld` or `bfd` when `mold` is unavailable).
 - **Network access** to fetch the pinned EasyTier source tag unless you provide a prebuilt library yourself (see `EASYTIER_FFI_PATH` below).
 - **Supported platforms:** Linux (x86_64/aarch64), Windows (x86_64/arm64), macOS (x86_64/arm64). The FFI build script supports Linux and macOS; the CI and release workflows build and test on Linux. Linux x86_64 is the platform used for end-to-end verification in this repository.
@@ -274,7 +274,7 @@ Data directory contents:
 
 ## Automated builds and releases
 
-- Pushing a version tag (`v*`) runs `.github/workflows/release.yml`: it builds the native FFI from upstream EasyTier source, tests on Linux, builds the Linux Release package, uploads the artifact, and creates a GitHub Release with `EasyTierDesktop-linux.tar.gz` and `SHA256SUMS.txt`.
+- Pushing a version tag (`v*`) runs `.github/workflows/release.yml`: it builds the native FFI from upstream EasyTier source, tests on Linux, publishes the app and backend with NativeAOT for Linux, packages the Linux Release archive, uploads the artifact, and creates a GitHub Release with `EasyTierDesktop-linux.tar.gz` and `SHA256SUMS.txt`.
 
 ```bash
 git tag v0.1.0

@@ -86,7 +86,7 @@ public sealed class ConfigRepository
         ArgumentNullException.ThrowIfNull(config);
 
         var now = NowString();
-        var json = JsonSerializer.Serialize(config, ProtocolJson.Options);
+        var json = ProtocolJson.ToJsonString(config);
 
         using var connection = _db.OpenConnection();
         using var command = connection.CreateCommand();
@@ -137,7 +137,7 @@ public sealed class ConfigRepository
                 """;
             update.Parameters.AddWithValue("$name", instanceName);
             update.Parameters.AddWithValue("$displayName", displayName ?? "");
-            update.Parameters.AddWithValue("$json", JsonSerializer.Serialize(config, ProtocolJson.Options));
+            update.Parameters.AddWithValue("$json", ProtocolJson.ToJsonString(config));
             update.Parameters.AddWithValue("$now", NowString());
             var affected = update.ExecuteNonQuery();
             transaction.Commit();
@@ -175,7 +175,7 @@ public sealed class ConfigRepository
 
         try
         {
-            var config = JsonSerializer.Deserialize<NetworkConfig>(json, ProtocolJson.Options)
+            var config = ProtocolJson.FromJsonString<NetworkConfig>(json)
                 ?? throw new DomainException(ErrorCodes.ValidationFailed, "Stored network config is empty.");
             return NetworkConfigNormalizer.Normalize(config);
         }

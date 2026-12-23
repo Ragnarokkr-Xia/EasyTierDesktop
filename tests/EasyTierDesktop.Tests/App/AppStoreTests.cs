@@ -1106,7 +1106,7 @@ public class AppStoreTests
             Level = LogLevel.Info,
             Message = "line one",
         });
-        fake.RaiseEvent(EventTopics.RuntimeLogsChanged, new { InstanceName = "ET-1" });
+        fake.RaiseEvent(EventTopics.RuntimeLogsChanged, new InstanceEvent { InstanceName = "ET-1" });
 
         await WaitUntilAsync(
             () => store.Runtime.Value?.Logs.Count == 1,
@@ -1118,13 +1118,13 @@ public class AppStoreTests
             Hostname = "auto-refresh-node",
             ConnectionType = NodeConnectionType.P2P,
         });
-        fake.RaiseEvent(EventTopics.RuntimeSnapshotChanged, new { InstanceName = "ET-1" });
+        fake.RaiseEvent(EventTopics.RuntimeSnapshotChanged, new InstanceEvent { InstanceName = "ET-1" });
         await WaitUntilAsync(
             () => store.Runtime.Value?.Nodes.Any(n => n.Hostname == "auto-refresh-node") == true,
             "runtime node status refresh");
 
         fake.AddLocal(Config("ET-2", "Two"));
-        fake.RaiseEvent(EventTopics.ConfigListChanged, new { });
+        fake.RaiseEvent(EventTopics.ConfigListChanged, ProtocolJson.EmptyObject);
         await WaitUntilAsync(
             () => store.Configs.Value.Count == 2,
             "config list refresh");

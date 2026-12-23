@@ -23,7 +23,7 @@ public sealed class SettingsService
             }
 
             var json = File.ReadAllText(_path);
-            var loaded = JsonSerializer.Deserialize<AppSettings>(json, ProtocolJson.Options);
+            var loaded = ProtocolJson.FromJsonString<AppSettings>(json);
             return Normalize(loaded ?? new AppSettings());
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
@@ -41,9 +41,7 @@ public sealed class SettingsService
             Directory.CreateDirectory(directory);
         }
 
-        var json = JsonSerializer.Serialize(
-            normalized,
-            new JsonSerializerOptions(ProtocolJson.Options) { WriteIndented = true });
+        var json = ProtocolJson.ToJsonString(normalized, indented: true);
         var tempPath = _path + ".tmp-" + Guid.NewGuid().ToString("N");
         var mode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 

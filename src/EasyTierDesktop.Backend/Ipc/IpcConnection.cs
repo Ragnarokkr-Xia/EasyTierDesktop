@@ -155,7 +155,7 @@ internal sealed class IpcConnection
         try
         {
             using var document = JsonDocument.Parse(payload);
-            request = document.RootElement.Deserialize<RequestEnvelope>(ProtocolJson.Options);
+            request = ProtocolJson.FromElement<RequestEnvelope>(document.RootElement);
         }
         catch (JsonException)
         {
@@ -211,7 +211,7 @@ internal sealed class IpcConnection
 
     private bool EnqueueResponse(ResponseEnvelope response)
     {
-        var json = JsonSerializer.SerializeToUtf8Bytes(response, ProtocolJson.Options);
+        var json = ProtocolJson.ToUtf8Bytes(response);
         var frame = FrameCodec.Encode(json);
         if (_outbound.Writer.TryWrite(frame))
         {

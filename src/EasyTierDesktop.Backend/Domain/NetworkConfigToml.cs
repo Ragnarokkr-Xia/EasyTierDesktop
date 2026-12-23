@@ -283,7 +283,7 @@ public static class NetworkConfigToml
         TomlTable root;
         try
         {
-            var parsed = TomlSerializer.Deserialize<TomlTable>(toml);
+            var parsed = TomlSerializer.Deserialize(toml, NetworkConfigTomlContext.Default.TomlTable);
             if (parsed is null)
             {
                 throw Invalid("TOML document is empty.");

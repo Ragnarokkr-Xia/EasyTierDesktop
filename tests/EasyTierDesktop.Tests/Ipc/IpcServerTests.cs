@@ -601,7 +601,7 @@ public class IpcServerTests
                 Kind = "req",
                 Id = 9,
                 Op = Operations.SystemHello,
-                Payload = ProtocolJson.ToElement(new { protocol = "1" }),
+                Payload = JsonSerializer.SerializeToElement(new { protocol = "1" }),
             }, cts.Token);
 
             var frame = await client.TryReadAsync(cts.Token);
@@ -663,7 +663,7 @@ public class IpcServerTests
         var payload = new string('x', 256 * 1024);
         for (var i = 0; i < 100; i++)
         {
-            f.Server.Publish("test.flood", new { Data = payload });
+            f.Server.Publish("test.flood", JsonSerializer.SerializeToElement(new { Data = payload }));
         }
 
         Assert.True(f.Server.QueuedFrameCount <= IpcConnection.OutboundCapacity,
@@ -696,7 +696,7 @@ public class IpcServerTests
         var payload = new string('y', 256 * 1024);
         for (var i = 0; i < 80; i++)
         {
-            f.Server.Publish("test.flood", new { Data = payload });
+            f.Server.Publish("test.flood", JsonSerializer.SerializeToElement(new { Data = payload }));
         }
 
         Assert.True(f.Server.QueuedFrameCount > 0, "Expected queued frames for an unresponsive client.");

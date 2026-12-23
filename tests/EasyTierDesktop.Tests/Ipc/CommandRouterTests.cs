@@ -270,7 +270,7 @@ public class CommandRouterTests
 
         var malformedPayload = await f.Router.HandleAsync(Request(
             Operations.SystemHello,
-            ProtocolJson.ToElement(new { protocol = "1" }),
+            JsonSerializer.SerializeToElement(new { protocol = "1" }),
             9));
         AssertError(malformedPayload, ErrorCodes.ProtocolMismatch, 9);
     }
@@ -965,7 +965,7 @@ public class CommandRouterTests
 
         var nullSettingsRes = await f.Router.HandleAsync(Request(
             Operations.SettingsUpdate,
-            JsonSerializer.SerializeToElement(new { settings = (object?)null }),
+            ProtocolJson.ToElement(new SettingsUpdateRequest { Settings = null! }),
             504));
         AssertError(nullSettingsRes, ErrorCodes.ValidationFailed, 504);
 

@@ -660,7 +660,7 @@ public sealed class BackendClient : IBackendClient
                     _ => ProtocolJson.ToElement(payload),
                 },
             };
-            var frame = FrameCodec.Encode(JsonSerializer.SerializeToUtf8Bytes(request, ProtocolJson.Options));
+            var frame = FrameCodec.Encode(ProtocolJson.ToUtf8Bytes(request));
 
             await _writeGate.WaitAsync(ct).ConfigureAwait(false);
             try
@@ -800,7 +800,7 @@ public sealed class BackendClient : IBackendClient
 
             if (string.Equals(kind, "res", StringComparison.Ordinal))
             {
-                var response = root.Deserialize<ResponseEnvelope>(ProtocolJson.Options);
+                var response = ProtocolJson.FromElement<ResponseEnvelope>(root);
                 if (response is null)
                 {
                     return false;
@@ -821,7 +821,7 @@ public sealed class BackendClient : IBackendClient
 
             if (string.Equals(kind, "evt", StringComparison.Ordinal))
             {
-                var envelope = root.Deserialize<EventEnvelope>(ProtocolJson.Options);
+                var envelope = ProtocolJson.FromElement<EventEnvelope>(root);
                 if (envelope is null)
                 {
                     return false;

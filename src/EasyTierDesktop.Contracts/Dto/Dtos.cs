@@ -249,3 +249,8 @@ public sealed class SettingsUpdateRequest
 {
     public AppSettings Settings { get; set; } = new();
 }
+
+public sealed class InstanceEvent
+{
+    public string InstanceName { get; set; } = "";
+}

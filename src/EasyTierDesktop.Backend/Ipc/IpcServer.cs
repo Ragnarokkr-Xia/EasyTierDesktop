@@ -227,7 +227,7 @@ public sealed class IpcServer : IEventPublisher, IAsyncDisposable
                     _ => ProtocolJson.ToElement(payload),
                 },
             };
-            var bytes = JsonSerializer.SerializeToUtf8Bytes(envelope, ProtocolJson.Options);
+            var bytes = ProtocolJson.ToUtf8Bytes(envelope);
             var frame = FrameCodec.Encode(bytes);
 
             List<IpcConnection> snapshot;

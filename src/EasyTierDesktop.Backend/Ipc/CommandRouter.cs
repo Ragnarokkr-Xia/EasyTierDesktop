@@ -107,7 +107,7 @@ public sealed class CommandRouter
                 {
                     var create = ProtocolJson.FromElement<ConfigCreateRequest>(request.Payload);
                     var created = _configService.Create(create?.Locale ?? "");
-                    _publisher.Publish(EventTopics.ConfigListChanged, new { });
+                    _publisher.Publish(EventTopics.ConfigListChanged, ProtocolJson.EmptyObject);
                     SafeLogInfo($"Created config '{created.InstanceName}'.");
                     result = new InstanceNameResult { InstanceName = created.InstanceName };
                     break;
@@ -124,7 +124,7 @@ public sealed class CommandRouter
 
                     EnsureNotRemote(save.Config.InstanceName);
                     var saved = _configService.Save(save.Config);
-                    _publisher.Publish(EventTopics.ConfigListChanged, new { });
+                    _publisher.Publish(EventTopics.ConfigListChanged, ProtocolJson.EmptyObject);
                     SafeLogInfo($"Saved config '{saved.InstanceName}'.");
                     result = new OkResult();
                     break;
@@ -136,7 +136,7 @@ public sealed class CommandRouter
                         ?? throw new DomainException(ErrorCodes.ValidationFailed, "Rename payload is required.");
                     EnsureNotRemote(rename.InstanceName);
                     _configService.Rename(rename.InstanceName, rename.DisplayName);
-                    _publisher.Publish(EventTopics.ConfigListChanged, new { });
+                    _publisher.Publish(EventTopics.ConfigListChanged, ProtocolJson.EmptyObject);
                     SafeLogInfo($"Renamed config '{rename.InstanceName}'.");
                     result = new OkResult();
                     break;
@@ -161,7 +161,7 @@ public sealed class CommandRouter
                     }
 
                     _configService.Delete(name);
-                    _publisher.Publish(EventTopics.ConfigListChanged, new { });
+                    _publisher.Publish(EventTopics.ConfigListChanged, ProtocolJson.EmptyObject);
                     SafeLogInfo($"Deleted config '{name}'.");
                     result = new OkResult();
                     break;
@@ -172,7 +172,7 @@ public sealed class CommandRouter
                     var name = ParseInstanceName(request.Payload);
                     EnsureNotRemote(name);
                     var reset = _configService.Reset(name);
-                    _publisher.Publish(EventTopics.ConfigListChanged, new { });
+                    _publisher.Publish(EventTopics.ConfigListChanged, ProtocolJson.EmptyObject);
                     SafeLogInfo($"Reset config '{reset.InstanceName}'.");
                     result = reset;
                     break;
@@ -183,7 +183,7 @@ public sealed class CommandRouter
                     var import = ProtocolJson.FromElement<ConfigImportFileRequest>(request.Payload)
                         ?? throw new DomainException(ErrorCodes.ValidationFailed, "Import payload is required.");
                     var imported = _configService.ImportFile(import.Path);
-                    _publisher.Publish(EventTopics.ConfigListChanged, new { });
+                    _publisher.Publish(EventTopics.ConfigListChanged, ProtocolJson.EmptyObject);
                     SafeLogInfo($"Imported config '{imported.InstanceName}'.");
                     result = new InstanceNameResult { InstanceName = imported.InstanceName };
                     break;

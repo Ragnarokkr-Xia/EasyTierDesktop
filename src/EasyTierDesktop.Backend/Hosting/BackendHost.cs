@@ -188,10 +188,10 @@ public sealed class BackendHost : IAsyncDisposable
             _runtimeStateHandler = change => relay.Publish(EventTopics.RuntimeStateChanged, change);
             _runtimeLogsHandler = name => relay.Publish(
                 EventTopics.RuntimeLogsChanged,
-                new { InstanceName = name });
+                new InstanceEvent { InstanceName = name });
             _runtimeSnapshotHandler = name => relay.Publish(
                 EventTopics.RuntimeSnapshotChanged,
-                new { InstanceName = name });
+                new InstanceEvent { InstanceName = name });
             _configServerStateHandler = status => relay.Publish(
                 EventTopics.ConfigServerStateChanged,
                 status);

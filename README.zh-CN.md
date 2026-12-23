@@ -28,7 +28,7 @@ EasyTier Desktop 是一个跨平台的 [EasyTier](https://github.com/EasyTier/Ea
 
 ## 前置条件
 
-- **.NET SDK 11 或更高版本**用于构建，**.NET 11 运行时**用于运行。所有项目目标框架均为 `net11.0`。
+- **.NET SDK 11 或更高版本**用于构建，**.NET 11 运行时**用于运行开发（框架依赖）构建。所有项目目标框架均为 `net11.0`。Release 发布使用 NativeAOT（应用和后端均已启用 `PublishAot`），因此发布后的 Linux 可执行文件不需要 .NET 运行时；在 Linux 上使用 NativeAOT 发布需要 `clang` 和 `zlib1g-dev`。
 - **Rust 1.95 或更高版本**、`git`、`protoc` 以及 C 工具链，用于从上游源码构建原生 EasyTier FFI 库。Linux 上推荐安装 `clang`、`llvm`、`lld`、`mold`（`mold` 不可用时构建脚本会回退到 `lld` 或 `bfd`）。
 - **网络访问**：用于拉取固定版本的 EasyTier 源码标签，除非你自行提供预编译库（见下文 `EASYTIER_FFI_PATH`）。
 - **支持平台：** Linux（x86_64/aarch64）、Windows（x86_64/arm64）、macOS（x86_64/arm64）。FFI 构建脚本支持 Linux 和 macOS；CI 和发布工作流在 Linux 上构建和测试。Linux x86_64 是本仓库用于端到端验证的平台。
@@ -274,7 +274,7 @@ EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/
 
 ## 自动构建与发布
 
-- 推送版本标签（`v*`）会执行 `.github/workflows/release.yml`：从 EasyTier 上游源码构建原生 FFI、在 Linux 上运行测试、构建 Linux Release 包并上传 artifact，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz` 和 `SHA256SUMS.txt`。
+- 推送版本标签（`v*`）会执行 `.github/workflows/release.yml`：从 EasyTier 上游源码构建原生 FFI、在 Linux 上运行测试、使用 NativeAOT 发布 Linux 版应用和后端、打包 Linux Release 压缩包并上传 artifact，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz` 和 `SHA256SUMS.txt`。
 
 ```bash
 git tag v0.1.0

@@ -130,7 +130,7 @@ public sealed class RuntimeService
                 goto Finish;
             }
 
-            var configJson = JsonSerializer.Serialize(config, ProtocolJson.Options);
+            var configJson = ProtocolJson.ToJsonString(config);
             _reconnect.Put(instanceName, configJson);
 
             lock (_sync)
@@ -761,7 +761,7 @@ public sealed class RuntimeService
 
                     try
                     {
-                        var cached = JsonSerializer.Deserialize<NetworkConfig>(cachedJson, ProtocolJson.Options);
+                        var cached = ProtocolJson.FromJsonString<NetworkConfig>(cachedJson);
                         if (cached is null)
                         {
                             throw new JsonException("Reconnect cache entry is empty.");
