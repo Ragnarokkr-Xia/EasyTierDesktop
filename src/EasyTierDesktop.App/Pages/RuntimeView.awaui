@@ -276,11 +276,11 @@
                 [
                     new Div { Class = "node-col-chevron" },
                     new Text(Store.T("runtime.node")) { Class = "nodes-col-label" },
-                    new Text(Store.T("runtime.type")) { Class = "nodes-col-label" },
-                    new Text(Store.T("runtime.latency")) { Class = "nodes-col-label" },
-                    new Text(Store.T("runtime.protocol")) { Class = "nodes-col-label" },
+                    new Text(Store.T("runtime.type")) { Class = "nodes-col-label nodes-col-center" },
+                    new Text(Store.T("runtime.latency")) { Class = "nodes-col-label nodes-col-center" },
+                    new Text(Store.T("runtime.protocol")) { Class = "nodes-col-label nodes-col-center" },
                     new Text(Store.T("runtime.nextHop")) { Class = "nodes-col-label" },
-                    new Text(Store.T("runtime.connectionCount")) { Class = "nodes-col-label" },
+                    new Text(Store.T("runtime.connectionCount")) { Class = "nodes-col-label nodes-col-center" },
                 ],
             },
         };
@@ -321,24 +321,29 @@
                     new Text(ipText) { Class = "node-summary-ip" },
                 ],
             },
-            new Badge
+            new Div
             {
-                Variant = NodeBadgeVariant(node, badLatency),
-                Class = NodeBadgeClass(node, badLatency),
-                Children = [new Text(Store.T(NodeTypeKey(node.ConnectionType)))],
+                Class = "node-summary-type",
+                Children =
+                [
+                    new Badge
+                    {
+                        Variant = NodeBadgeVariant(node, badLatency),
+                        Class = "node-type-badge " + NodeBadgeClass(node, badLatency),
+                        Children = [new Text(Store.T(NodeTypeKey(node.ConnectionType)))],
+                    },
+                ],
             },
-            new Text(latencyText) { Class = "node-summary-cell" },
-            new Text(protocolText) { Class = "node-summary-cell" },
+            new Text(latencyText) { Class = "node-summary-cell node-cell-center" },
+            new Text(protocolText) { Class = "node-summary-cell node-cell-center" },
             new Text(nextHopText) { Class = "node-summary-cell" },
-            new Text(connectionCount) { Class = "node-summary-cell" },
+            new Text(connectionCount) { Class = "node-summary-cell node-cell-center" },
         };
 
         var rowChildren = new List<Node>
         {
-            new AwA.Arc.Button
+            new AwAUI.UI.Button
             {
-                Variant = ButtonVariant.Ghost,
-                Size = ControlSize.Small,
                 Class = "node-row-toggle " + NodeAccentClass(node, badLatency),
                 OnClick = _ => ToggleNode(key),
                 Children = [new Div { Class = "node-summary-grid", Children = new NodeList(summary) }],

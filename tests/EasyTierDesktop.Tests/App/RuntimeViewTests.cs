@@ -256,6 +256,43 @@ public class RuntimeViewTests
     }
 
     [Fact]
+    public async Task RuntimeView_HeaderAndRowSummary_AlignColumns()
+    {
+        var (_, store) = await CreateStoreAsync();
+        await using var _ = store;
+        using var host = new HeadlessHost();
+        host.Mount(() => new RuntimeView { Store = store });
+
+        var headerLabels = host.FindAll(element =>
+            (element.GetAttribute("class") ?? "").Contains("nodes-col-label", StringComparison.Ordinal));
+        var rowGrid = host.FindAll(element =>
+            (element.GetAttribute("class") ?? "").Contains("node-summary-grid", StringComparison.Ordinal))[0];
+        var cells = rowGrid.Children;
+
+        Assert.Equal(6, headerLabels.Count);
+        Assert.Equal(7, cells.Count);
+
+        for (var i = 0; i < headerLabels.Count; i++)
+        {
+            var header = headerLabels[i].GetBoundingClientRect();
+            var cell = cells[i + 1].GetBoundingClientRect();
+            var centered = i is 1 or 2 or 3 or 5;
+            if (centered)
+            {
+                Assert.True(
+                    Math.Abs(header.Center.X - cell.Center.X) < 1.5f,
+                    $"Column {i} misaligned: header={header.Center.X}, cell={cell.Center.X}");
+            }
+            else
+            {
+                Assert.True(
+                    Math.Abs(header.X - cell.X) < 1.5f,
+                    $"Column {i} misaligned: header={header.X}, cell={cell.X}");
+            }
+        }
+    }
+
+    [Fact]
     public async Task RuntimeView_ShowsCompactSummary_AndExpandsCollapsesNodeDetails()
     {
         var (_, store) = await CreateStoreAsync();
