@@ -62,7 +62,7 @@ public class CommandRouterTests
         public CommandRouter Router { get; }
         public string TempPath => _temp.Path;
 
-        public Fixture(string backendVersion = "1.2.3-test")
+        public Fixture(string backendVersion = "1.2.3-test", Action? requestShutdown = null)
         {
             Paths = AppPaths.Resolve(_temp.Path) with
             {
@@ -90,7 +90,8 @@ public class CommandRouterTests
                 Publisher,
                 Paths.SocketPath,
                 backendVersion,
-                privileged: true);
+                privileged: true,
+                requestShutdown: requestShutdown);
         }
 
         public async Task RegisterRemoteAsync(string name, string runningJson)
@@ -272,6 +273,33 @@ public class CommandRouterTests
             ProtocolJson.ToElement(new { protocol = "1" }),
             9));
         AssertError(malformedPayload, ErrorCodes.ProtocolMismatch, 9);
+    }
+
+    [Fact]
+    public async Task SystemStop_InvokesShutdownCallback_AndReturnsOk()
+    {
+        var stopCalls = 0;
+        await using var f = new Fixture(requestShutdown: () => stopCalls++);
+
+        var response = await f.Router.HandleAsync(Request(Operations.SystemStop, null, 42));
+
+        Assert.True(response.Ok, response.Error?.Message);
+        Assert.Equal(42, response.Id);
+        Assert.True(Payload<OkResult>(response).Ok);
+        Assert.Equal(1, stopCalls);
+        Assert.Contains(
+            f.LogService.List("all"),
+            entry => entry.Message.Contains("stop requested", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task SystemStop_WithoutShutdownCallback_ReturnsInternalError()
+    {
+        await using var f = new Fixture();
+
+        var response = await f.Router.HandleAsync(Request(Operations.SystemStop, null, 43));
+
+        AssertError(response, ErrorCodes.InternalError, 43);
     }
 
     [Fact]

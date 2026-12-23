@@ -22,6 +22,7 @@ public sealed class CommandRouter
     private readonly string _socketPath;
     private readonly string _backendVersion;
     private readonly bool _privileged;
+    private readonly Action? _requestShutdown;
 
     public CommandRouter(
         ConfigRepository configs,
@@ -34,7 +35,8 @@ public sealed class CommandRouter
         IEventPublisher publisher,
         string socketPath,
         string backendVersion,
-        bool privileged)
+        bool privileged,
+        Action? requestShutdown = null)
     {
         _configs = configs ?? throw new ArgumentNullException(nameof(configs));
         _configService = configService ?? throw new ArgumentNullException(nameof(configService));
@@ -47,6 +49,7 @@ public sealed class CommandRouter
         _socketPath = socketPath ?? "";
         _backendVersion = backendVersion ?? "";
         _privileged = privileged;
+        _requestShutdown = requestShutdown;
     }
 
     public async Task<ResponseEnvelope> HandleAsync(RequestEnvelope request, CancellationToken ct = default)
@@ -72,6 +75,21 @@ public sealed class CommandRouter
                 case Operations.SystemHello:
                     result = HandleHello(request.Payload);
                     break;
+
+                case Operations.SystemStop:
+                {
+                    if (_requestShutdown is null)
+                    {
+                        throw new DomainException(
+                            ErrorCodes.InternalError,
+                            "Backend shutdown is not available.");
+                    }
+
+                    SafeLogInfo("Backend stop requested.");
+                    _requestShutdown();
+                    result = new OkResult();
+                    break;
+                }
 
                 case Operations.ConfigList:
                     result = await HandleConfigListAsync(ct).ConfigureAwait(false);

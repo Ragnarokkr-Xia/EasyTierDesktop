@@ -210,7 +210,7 @@ internal static class Program
 
             try
             {
-                await Task.Delay(Timeout.Infinite, cts.Token);
+                await host.WaitForShutdownAsync().WaitAsync(cts.Token);
             }
             catch (OperationCanceledException)
             {

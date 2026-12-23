@@ -3,6 +3,7 @@ namespace EasyTierDesktop.Contracts.Dto;
 public static class Operations
 {
     public const string SystemHello = "system.hello";
+    public const string SystemStop = "system.stop";
 
     public const string ConfigList = "config.list";
     public const string ConfigGet = "config.get";

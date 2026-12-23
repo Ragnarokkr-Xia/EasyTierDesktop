@@ -149,6 +149,48 @@ public class AppStoreTests
     }
 
     [Fact]
+    public async Task StopBackendAsync_StopsBackendAndSuppressesReconnect()
+    {
+        var fake = new FakeBackendClient();
+        await using var store = new AppStore(fake, reconnectInterval: TimeSpan.FromMilliseconds(20));
+        await store.InitializeAsync();
+        Assert.Equal(ConnectionState.Connected, store.Connection.Value);
+
+        await store.StopBackendAsync();
+
+        Assert.Equal(1, fake.StopBackendCalls);
+        Assert.Equal(ConnectionState.Disconnected, store.Connection.Value);
+        Assert.Null(store.SystemInfo.Value);
+        Assert.Null(store.ErrorMessage.Value);
+
+        fake.SimulateConnectionLost();
+        await Task.Delay(120);
+
+        Assert.Equal(ConnectionState.Disconnected, store.Connection.Value);
+        Assert.Null(store.ErrorMessage.Value);
+        Assert.Equal(1, fake.EnsureConnectedCalls);
+        Assert.Equal(1, fake.StopBackendCalls);
+    }
+
+    [Fact]
+    public async Task StopBackendAsync_Failure_KeepsConnectionAndShowsError()
+    {
+        var fake = new FakeBackendClient
+        {
+            StopBackendSimulatesConnectionLost = false,
+            StopBackendException = new DomainException(ErrorCodes.InternalError, "stop failed"),
+        };
+        await using var store = new AppStore(fake);
+        await store.InitializeAsync();
+
+        await store.StopBackendAsync();
+
+        Assert.Equal(1, fake.StopBackendCalls);
+        Assert.Equal(ConnectionState.Connected, store.Connection.Value);
+        Assert.Equal("stop failed", store.ErrorMessage.Value);
+    }
+
+    [Fact]
     public async Task SelectConfig_StoppedLocal_LoadsConfigAndShowsEditor()
     {
         var fake = new FakeBackendClient();

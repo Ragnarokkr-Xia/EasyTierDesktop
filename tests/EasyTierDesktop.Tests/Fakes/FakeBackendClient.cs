@@ -24,6 +24,10 @@ public sealed class FakeBackendClient : IBackendClient
 
     public Exception? EnsureConnectedException { get; set; }
 
+    public Exception? StopBackendException { get; set; }
+
+    public bool StopBackendSimulatesConnectionLost { get; set; } = true;
+
     public Queue<Exception?> EnsureConnectedFailures { get; } = new();
 
     public Func<string, Exception?>? BeforeRequest { get; set; }
@@ -64,6 +68,7 @@ public sealed class FakeBackendClient : IBackendClient
 
     public int EnsureConnectedCalls { get; private set; }
     public int HelloCalls { get; private set; }
+    public int StopBackendCalls { get; private set; }
     public int ConfigListCalls { get; private set; }
     public int ConfigGetCalls { get; private set; }
     public int ConfigCreateCalls { get; private set; }
@@ -206,6 +211,28 @@ public sealed class FakeBackendClient : IBackendClient
         HelloCalls++;
         ThrowIfBefore(Operations.SystemHello);
         return Task.FromResult(Clone(SystemInfo));
+    }
+
+    public Task StopBackendAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        StopBackendCalls++;
+        ThrowIfBefore(Operations.SystemStop);
+        if (StopBackendException is not null)
+        {
+            return Task.FromException(StopBackendException);
+        }
+
+        if (StopBackendSimulatesConnectionLost)
+        {
+            SimulateConnectionLost("Backend stopped.");
+        }
+        else
+        {
+            IsConnected = false;
+        }
+
+        return Task.CompletedTask;
     }
 
     public Task<ConfigListResult> ConfigListAsync(CancellationToken ct = default)

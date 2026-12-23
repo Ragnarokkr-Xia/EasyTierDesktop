@@ -39,6 +39,7 @@ public sealed class AppStore : IAsyncDisposable
     private Task? _reconnectTask;
     private string? _connectionError;
     private bool _disposed;
+    private bool _backendStopped;
     private NetworkConfig? _pendingSave;
     private CancellationTokenSource? _saveTimerCts;
     private Task? _saveTimerTask;
@@ -140,6 +141,68 @@ public sealed class AppStore : IAsyncDisposable
             Connection.Value = ConnectionState.Error;
             SetConnectionError(ex);
             EnsureReconnectLoop();
+        }
+        finally
+        {
+            ExitBusy();
+        }
+    }
+
+    public async Task StopBackendAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        EnterBusy();
+        try
+        {
+            try
+            {
+                await FlushSaveAsync();
+            }
+            catch
+            {
+                // Best-effort flush before stopping the backend.
+            }
+
+            try
+            {
+                await FlushConfigServerSettingsAsync();
+            }
+            catch
+            {
+                // Best-effort flush before stopping the backend.
+            }
+
+            _backendStopped = true;
+            await StopReconnectLoopAsync();
+            try
+            {
+                await _client.StopBackendAsync();
+            }
+            catch (DomainException ex) when (ex.Code == ErrorCodes.IoError && !_client.IsConnected)
+            {
+                // The backend may close the connection while shutting down.
+            }
+            catch (Exception ex)
+            {
+                _backendStopped = false;
+                if (!_client.IsConnected)
+                {
+                    EnsureReconnectLoop();
+                }
+
+                SetError(ex);
+                return;
+            }
+
+            CancelPendingOperations();
+            Connection.Value = ConnectionState.Disconnected;
+            SystemInfo.Value = null;
+            ClearConnectionError();
+            ErrorMessage.Value = null;
         }
         finally
         {
@@ -348,6 +411,14 @@ public sealed class AppStore : IAsyncDisposable
             return;
         }
 
+        if (_backendStopped)
+        {
+            Connection.Value = ConnectionState.Disconnected;
+            SystemInfo.Value = null;
+            CancelPendingOperations();
+            return;
+        }
+
         var message = string.IsNullOrWhiteSpace(_client.LastError)
             ? T("error.connection")
             : _client.LastError!;
@@ -358,11 +429,50 @@ public sealed class AppStore : IAsyncDisposable
         EnsureReconnectLoop();
     }
 
+    private async Task StopReconnectLoopAsync()
+    {
+        CancellationTokenSource? cts;
+        Task? task;
+        lock (_reconnectSync)
+        {
+            cts = _reconnectCts;
+            task = _reconnectTask;
+            _reconnectCts = null;
+            _reconnectTask = null;
+        }
+
+        if (cts is not null)
+        {
+            try
+            {
+                cts.Cancel();
+            }
+            catch
+            {
+                // Cancellation is best effort.
+            }
+        }
+
+        if (task is not null)
+        {
+            try
+            {
+                await task;
+            }
+            catch
+            {
+                // The retry loop never surfaces failures.
+            }
+        }
+
+        cts?.Dispose();
+    }
+
     private void EnsureReconnectLoop()
     {
         lock (_reconnectSync)
         {
-            if (_disposed || _reconnectTask is { IsCompleted: false })
+            if (_disposed || _backendStopped || _reconnectTask is { IsCompleted: false })
             {
                 return;
             }
@@ -381,7 +491,7 @@ public sealed class AppStore : IAsyncDisposable
             while (!ct.IsCancellationRequested)
             {
                 await Task.Delay(_reconnectInterval, ct).ConfigureAwait(false);
-                if (ct.IsCancellationRequested)
+                if (ct.IsCancellationRequested || _backendStopped)
                 {
                     break;
                 }
@@ -390,7 +500,7 @@ public sealed class AppStore : IAsyncDisposable
                 {
                     var connected = await DispatchAsync(async () =>
                     {
-                        if (_disposed || ct.IsCancellationRequested)
+                        if (_disposed || ct.IsCancellationRequested || _backendStopped)
                         {
                             return false;
                         }

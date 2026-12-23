@@ -27,6 +27,8 @@ public interface IBackendClient : IAsyncDisposable
 
     Task<SystemInfo> HelloAsync(CancellationToken ct = default);
 
+    Task StopBackendAsync(CancellationToken ct = default);
+
     Task<ConfigListResult> ConfigListAsync(CancellationToken ct = default);
 
     Task<NetworkConfig> ConfigGetAsync(string instanceName, CancellationToken ct = default);

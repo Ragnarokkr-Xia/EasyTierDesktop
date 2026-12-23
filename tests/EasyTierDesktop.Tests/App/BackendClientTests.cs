@@ -501,6 +501,8 @@ public class BackendClientTests
                     });
                 case Operations.ConfigDelete:
                     return Fail(req.Id, ErrorCodes.NotFound, "Config not found: ET-missing");
+                case Operations.SystemStop:
+                    return Ok(req.Id, new OkResult());
                 default:
                     return Fail(req.Id, ErrorCodes.BadRequest, "unexpected op " + req.Op);
             }
@@ -542,6 +544,8 @@ public class BackendClientTests
         Assert.Equal(ErrorCodes.NotFound, error.Code);
         Assert.Contains("ET-missing", error.Message);
 
+        await client.StopBackendAsync(cts.Token);
+
         var createRequest = Assert.Single(server.Requests, r => r.Op == Operations.ConfigCreate);
         Assert.Equal("zh-CN", createRequest.Payload.GetProperty("locale").GetString());
 
@@ -555,6 +559,8 @@ public class BackendClientTests
         var logRequest = Assert.Single(server.Requests, r => r.Op == Operations.LogList);
         Assert.Equal("warning", logRequest.Payload.GetProperty("level").GetString());
         Assert.Equal(10, logRequest.Payload.GetProperty("limit").GetInt32());
+
+        Assert.Single(server.Requests, r => r.Op == Operations.SystemStop);
 
         Assert.True(client.IsConnected);
     }

@@ -216,6 +216,50 @@ public class BackendHostTests
     }
 
     [Fact]
+    public async Task SystemStop_RespondsAndStopsHost()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var temp = new TempDirectory();
+        var paths = ResolveTestPaths(temp);
+        var ffi = new FakeFfiRuntime();
+        await using var host = new BackendHost(paths, ffi, "1.0.0-test");
+        Assert.True(await host.StartAsync());
+
+        await using (var client = new RawClient(paths.SocketPath))
+        {
+            await HandshakeAsync(client, 1);
+
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await client.SendRequestAsync(new RequestEnvelope
+            {
+                Kind = "req",
+                Id = 2,
+                Op = Operations.SystemStop,
+                Payload = ProtocolJson.EmptyObject,
+            }, cts.Token);
+
+            var frame = await client.TryReadAsync(cts.Token);
+            Assert.NotNull(frame);
+            var response = ProtocolJson.FromElement<ResponseEnvelope>(frame!.Value)!;
+            Assert.Equal(2, response.Id);
+            Assert.True(response.Ok, response.Error?.Message);
+            Assert.True(Payload<OkResult>(response).Ok);
+        }
+
+        var shutdown = await Task.WhenAny(
+            host.WaitForShutdownAsync(),
+            Task.Delay(TimeSpan.FromSeconds(5)));
+        Assert.Same(host.WaitForShutdownAsync(), shutdown);
+        Assert.False(host.IsStarted);
+        Assert.False(File.Exists(paths.SocketPath));
+        Assert.True(ffi.Disposed);
+    }
+
+    [Fact]
     public async Task Start_CorruptDatabase_BacksUpRecreatesAndServesConfigOps()
     {
         if (OperatingSystem.IsWindows())

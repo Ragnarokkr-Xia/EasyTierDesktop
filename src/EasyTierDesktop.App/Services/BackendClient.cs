@@ -110,6 +110,11 @@ public sealed class BackendClient : IBackendClient
         return info;
     }
 
+    public async Task StopBackendAsync(CancellationToken ct = default)
+    {
+        await SendCoreAsync(Operations.SystemStop, null, ct).ConfigureAwait(false);
+    }
+
     public Task<ConfigListResult> ConfigListAsync(CancellationToken ct = default) =>
         RequestAsync<ConfigListResult>(Operations.ConfigList, null, ct);
 

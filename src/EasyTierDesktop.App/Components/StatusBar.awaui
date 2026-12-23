@@ -1,9 +1,23 @@
 <div class="status-bar">
     <div class="status-left">
-        <div class="status-item">
-            <div class="@ConnectionDotClass()"></div>
-            <text class="status-text">@Store.T("status.backend") @Store.T(ConnectionKey())</text>
-        </div>
+        @if (IsBackendConnected)
+        {
+            <Button Variant="ButtonVariant.Text"
+                    Size="ControlSize.Small"
+                    Class="status-backend-trigger"
+                    aria-label="@Store.T("backend.stop.action")"
+                    OnClick="_ => _stopDialogOpen.Value = true">
+                <div class="@ConnectionDotClass()"></div>
+                <text class="status-text">@Store.T("status.backend") @Store.T(ConnectionKey())</text>
+            </Button>
+        }
+        else
+        {
+            <div class="status-item">
+                <div class="@ConnectionDotClass()"></div>
+                <text class="status-text">@Store.T("status.backend") @Store.T(ConnectionKey())</text>
+            </div>
+        }
         @if (Store.SystemInfo.Value is { } info)
         {
             <div class="status-item">
@@ -44,10 +58,49 @@
             }
         }
     </div>
+
+    <Dialog Open="@_stopDialogOpen.Value" OnOpenChange="v => _stopDialogOpen.Value = v">
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>@Store.T("backend.stop.title")</DialogTitle>
+                <DialogDescription>@Store.T("backend.stop.message")</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+                <Button Variant="ButtonVariant.Secondary" OnClick="_ => _stopDialogOpen.Value = false">@Store.T("common.cancel")</Button>
+                <HoldToConfirm Label="@Store.T("common.confirm")"
+                               ConfirmingLabel="@Store.T("backend.stop.holding")"
+                               ConfirmedLabel="@Store.T("backend.stop.confirmed")"
+                               HoldDurationMs="1000"
+                               Variant="ButtonVariant.Danger"
+                               OnConfirm="ConfirmStopBackend" />
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 </div>
 
 @code {
     public AppStore Store { get; set; } = null!;
+
+    readonly State<bool> _stopDialogOpen = new(false);
+
+    bool IsBackendConnected => Store.Connection.Value == ConnectionState.Connected;
+
+    void ConfirmStopBackend()
+    {
+        _ = StopBackendAsync();
+    }
+
+    async Task StopBackendAsync()
+    {
+        try
+        {
+            await Store.StopBackendAsync();
+        }
+        finally
+        {
+            _stopDialogOpen.Value = false;
+        }
+    }
 
     string ConnectionKey() => Store.Connection.Value switch
     {

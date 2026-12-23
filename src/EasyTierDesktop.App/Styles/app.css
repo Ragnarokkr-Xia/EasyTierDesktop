@@ -145,6 +145,21 @@
     font-size: 11px;
 }
 
+.status-backend-trigger {
+    height: 22px;
+    min-height: 0;
+    gap: 5px;
+    padding: 0 5px;
+    margin: 0 -5px;
+    border-radius: var(--arc-radius-control);
+    color: var(--arc-text-secondary);
+}
+
+.status-backend-trigger:hover {
+    background-color: var(--arc-surface-muted);
+    color: var(--arc-foreground);
+}
+
 .status-text-danger {
     color: var(--arc-danger);
     font-size: 11px;

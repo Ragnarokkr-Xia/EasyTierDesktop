@@ -177,7 +177,8 @@ public sealed class BackendHost : IAsyncDisposable
                 relay,
                 _paths.SocketPath,
                 _backendVersion,
-                privileged);
+                privileged,
+                requestShutdown: () => _ = StopFromCommandAsync());
             var server = new IpcServer(endpoint, router, _socketPermissions, _pipeAcl);
             relay.Target = server;
             _relay = relay;
@@ -284,6 +285,27 @@ public sealed class BackendHost : IAsyncDisposable
     }
 
     public Task WaitForShutdownAsync() => _shutdownTcs.Task;
+
+    private async Task StopFromCommandAsync()
+    {
+        // Give the IPC response frame time to flush before the server is torn down.
+        try
+        {
+            await Task.Delay(100).ConfigureAwait(false);
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            await StopAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            // Shutdown cleanup is best effort.
+        }
+    }
 
     public Task StopAsync()
     {
