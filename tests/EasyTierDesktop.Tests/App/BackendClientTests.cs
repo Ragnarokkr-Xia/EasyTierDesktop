@@ -343,11 +343,15 @@ public class BackendClientTests
             return;
         }
 
+        using var handlerEntered = new ManualResetEventSlim(false);
+        using var releaseHandler = new ManualResetEventSlim(false);
         await using var server = new TestBackendServer(req =>
         {
             if (req.Op == Operations.SystemHello)
             {
-                // Close the connection before responding so the client enters its retry delay.
+                // Keep the handshake in flight until the test releases it.
+                handlerEntered.Set();
+                releaseHandler.Wait(TimeSpan.FromSeconds(5));
                 return null;
             }
 
@@ -356,27 +360,32 @@ public class BackendClientTests
 
         await using var client = new BackendClient(new BackendEndpoint(server.SocketPath));
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        var ensureTask = client.EnsureConnectedAsync(cts.Token);
+        try
+        {
+            var ensureTask = client.EnsureConnectedAsync(cts.Token);
+            Assert.True(handlerEntered.Wait(TimeSpan.FromSeconds(3)), "handshake should start");
+            Assert.False(ensureTask.IsCompleted);
 
-        await WaitUntilAsync(() => server.Requests.Count >= 1, "initial handshake attempt", 3000);
+            var stopwatch = Stopwatch.StartNew();
+            await client.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+            var error = await Assert.ThrowsAsync<DomainException>(() => ensureTask.WaitAsync(TimeSpan.FromSeconds(2)));
+            stopwatch.Stop();
+
+            Assert.Equal(ErrorCodes.IoError, error.Code);
+            Assert.Contains("disposed", error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1.5), $"Dispose unwind took {stopwatch.Elapsed}.");
+            Assert.False(client.IsConnected);
+
+            await client.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
+            await Assert.ThrowsAsync<DomainException>(() => client.EnsureConnectedAsync(cts.Token));
+            await Assert.ThrowsAsync<DomainException>(() => client.ConfigListAsync(cts.Token));
+        }
+        finally
+        {
+            releaseHandler.Set();
+        }
+
         await Task.Delay(50);
-        Assert.False(ensureTask.IsCompleted);
-
-        var stopwatch = Stopwatch.StartNew();
-        await client.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
-        var error = await Assert.ThrowsAsync<DomainException>(() => ensureTask.WaitAsync(TimeSpan.FromSeconds(2)));
-        stopwatch.Stop();
-
-        Assert.Equal(ErrorCodes.IoError, error.Code);
-        Assert.Contains("disposed", error.Message, StringComparison.OrdinalIgnoreCase);
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1.5), $"Dispose unwind took {stopwatch.Elapsed}.");
-        Assert.False(client.IsConnected);
-
-        await client.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(1));
-        await Assert.ThrowsAsync<DomainException>(() => client.EnsureConnectedAsync(cts.Token));
-        await Assert.ThrowsAsync<DomainException>(() => client.ConfigListAsync(cts.Token));
-
-        await Task.Delay(150);
         Assert.Equal(1, server.Requests.Count(r => r.Op == Operations.SystemHello));
     }
 
