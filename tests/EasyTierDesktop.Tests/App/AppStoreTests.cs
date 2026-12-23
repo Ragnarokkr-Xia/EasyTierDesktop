@@ -123,7 +123,7 @@ public class AppStoreTests
         Assert.Null(store.ErrorMessage.Value);
         Assert.False(store.Busy.Value);
         Assert.NotNull(store.SystemInfo.Value);
-        Assert.Equal("1.3.0", store.SystemInfo.Value!.BackendVersion);
+        Assert.Equal("1.3.5", store.SystemInfo.Value!.BackendVersion);
         Assert.Equal("zh-CN", store.Settings.Value!.Language);
         Assert.Equal(ConfigServerState.Disconnected, store.ConfigServer.Value!.State);
         Assert.Single(store.Configs.Value);
