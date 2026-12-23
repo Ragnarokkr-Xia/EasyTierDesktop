@@ -146,6 +146,48 @@ public class AppStoreTests
         Assert.Equal(ConnectionState.Error, store.Connection.Value);
         Assert.Equal("backend unavailable", store.ErrorMessage.Value);
         Assert.False(store.Busy.Value);
+        Assert.True(store.ShowStartBackendPrompt.Value);
+    }
+
+    [Fact]
+    public async Task StartBackendAsync_AfterFailedConnection_StartsBackendAndConnects()
+    {
+        var fake = new FakeBackendClient
+        {
+            EnsureConnectedException = new DomainException(ErrorCodes.IoError, "backend unavailable"),
+        };
+        await using var store = new AppStore(fake, reconnectInterval: TimeSpan.FromMinutes(1));
+        await store.InitializeAsync();
+        Assert.True(store.ShowStartBackendPrompt.Value);
+        Assert.Equal(0, fake.StartBackendAndConnectCalls);
+
+        await store.StartBackendAsync();
+
+        Assert.Equal(1, fake.StartBackendAndConnectCalls);
+        Assert.Equal(ConnectionState.Connected, store.Connection.Value);
+        Assert.False(store.ShowStartBackendPrompt.Value);
+        Assert.NotNull(store.SystemInfo.Value);
+        Assert.Null(store.ErrorMessage.Value);
+    }
+
+    [Fact]
+    public async Task StartBackendAsync_Failure_ShowsErrorWithoutReopeningPrompt()
+    {
+        var fake = new FakeBackendClient
+        {
+            EnsureConnectedException = new DomainException(ErrorCodes.IoError, "backend unavailable"),
+            StartBackendAndConnectException = new DomainException(ErrorCodes.IoError, "backend executable missing"),
+        };
+        await using var store = new AppStore(fake, reconnectInterval: TimeSpan.FromMinutes(1));
+        await store.InitializeAsync();
+        Assert.True(store.ShowStartBackendPrompt.Value);
+
+        await store.StartBackendAsync();
+
+        Assert.Equal(1, fake.StartBackendAndConnectCalls);
+        Assert.Equal(ConnectionState.Error, store.Connection.Value);
+        Assert.False(store.ShowStartBackendPrompt.Value);
+        Assert.Equal("backend executable missing", store.ErrorMessage.Value);
     }
 
     [Fact]
@@ -203,7 +245,12 @@ public class AppStoreTests
 
         Assert.Equal(ConnectionState.Error, store.Connection.Value);
         Assert.Equal("backend unavailable", store.ErrorMessage.Value);
-        Assert.True(store.Busy.Value == false);
+        Assert.False(store.Busy.Value);
+        Assert.True(store.ShowStartBackendPrompt.Value);
+
+        store.DismissStartBackendPrompt();
+        Assert.False(store.ShowStartBackendPrompt.Value);
+        Assert.Equal(0, fake.StartBackendAndConnectCalls);
     }
 
     [Fact]

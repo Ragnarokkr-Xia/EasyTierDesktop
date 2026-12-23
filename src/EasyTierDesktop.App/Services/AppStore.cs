@@ -123,24 +123,44 @@ public sealed class AppStore : IAsyncDisposable
 
     public State<RemoteSummary?> RemoteForSelected { get; } = new((RemoteSummary?)null);
 
-    public async Task InitializeAsync()
+    public State<bool> ShowStartBackendPrompt { get; } = new(false);
+
+    public Task InitializeAsync() => ConnectBackendAsync();
+
+    public void DismissStartBackendPrompt()
     {
+        ShowStartBackendPrompt.Value = false;
+    }
+
+    public async Task StartBackendAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        ShowStartBackendPrompt.Value = false;
         EnterBusy();
-        Connection.Value = ConnectionState.Connecting;
-        ErrorMessage.Value = null;
-        _connectionError = null;
         try
         {
-            await _client.EnsureConnectedAsync();
-            await ResyncCoreAsync();
-            Connection.Value = ConnectionState.Connected;
-            ClearConnectionError();
-        }
-        catch (Exception ex)
-        {
-            Connection.Value = ConnectionState.Error;
-            SetConnectionError(ex);
-            EnsureReconnectLoop();
+            _backendStopped = false;
+            await StopReconnectLoopAsync();
+            Connection.Value = ConnectionState.Connecting;
+            ErrorMessage.Value = null;
+            _connectionError = null;
+            try
+            {
+                await _client.StartBackendAndConnectAsync();
+                await ResyncCoreAsync();
+                Connection.Value = ConnectionState.Connected;
+                ClearConnectionError();
+            }
+            catch (Exception ex)
+            {
+                Connection.Value = ConnectionState.Error;
+                SetConnectionError(ex);
+                EnsureReconnectLoop();
+            }
         }
         finally
         {
@@ -160,6 +180,7 @@ public sealed class AppStore : IAsyncDisposable
         try
         {
             _backendStopped = false;
+            ShowStartBackendPrompt.Value = false;
             await StopReconnectLoopAsync();
             Connection.Value = ConnectionState.Connecting;
             ErrorMessage.Value = null;
@@ -175,6 +196,7 @@ public sealed class AppStore : IAsyncDisposable
             {
                 Connection.Value = ConnectionState.Error;
                 SetConnectionError(ex);
+                ShowStartBackendPrompt.Value = true;
                 EnsureReconnectLoop();
             }
         }
@@ -547,6 +569,7 @@ public sealed class AppStore : IAsyncDisposable
                             await _client.EnsureConnectedAsync(ct).ConfigureAwait(false);
                             await ResyncCoreAsync().ConfigureAwait(false);
                             Connection.Value = ConnectionState.Connected;
+                            ShowStartBackendPrompt.Value = false;
                             ClearConnectionError();
                             return true;
                         }

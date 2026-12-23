@@ -25,6 +25,8 @@ public interface IBackendClient : IAsyncDisposable
 
     Task EnsureConnectedAsync(CancellationToken ct = default);
 
+    Task StartBackendAndConnectAsync(CancellationToken ct = default);
+
     Task<SystemInfo> HelloAsync(CancellationToken ct = default);
 
     Task StopBackendAsync(CancellationToken ct = default);

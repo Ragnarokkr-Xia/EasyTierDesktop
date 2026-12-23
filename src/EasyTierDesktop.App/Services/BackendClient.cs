@@ -14,7 +14,9 @@ public sealed class BackendClient : IBackendClient
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan StartupWait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan InitialConnectWait = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LaunchRetryInterval = TimeSpan.FromMilliseconds(150);
 
     private readonly BackendEndpoint _endpoint;
     private readonly object _connectionSync = new();
@@ -47,7 +49,13 @@ public sealed class BackendClient : IBackendClient
 
     public string? LastError => _lastError;
 
-    public async Task EnsureConnectedAsync(CancellationToken ct = default)
+    public Task EnsureConnectedAsync(CancellationToken ct = default) =>
+        ConnectCoreAsync(ct, autoLaunch: false, InitialConnectWait);
+
+    public Task StartBackendAndConnectAsync(CancellationToken ct = default) =>
+        ConnectCoreAsync(ct, autoLaunch: true, StartupWait);
+
+    private async Task ConnectCoreAsync(CancellationToken ct, bool autoLaunch, TimeSpan waitDuration)
     {
         if (IsDisposed)
         {
@@ -86,7 +94,7 @@ public sealed class BackendClient : IBackendClient
                 throw CreateDisposedException();
             }
 
-            await ConnectWithRetryAsync(ct).ConfigureAwait(false);
+            await ConnectWithRetryAsync(ct, autoLaunch, waitDuration).ConfigureAwait(false);
         }
         finally
         {
@@ -314,11 +322,14 @@ public sealed class BackendClient : IBackendClient
         }
     }
 
-    private async Task ConnectWithRetryAsync(CancellationToken callerCt)
+    private async Task ConnectWithRetryAsync(
+        CancellationToken callerCt,
+        bool autoLaunch,
+        TimeSpan waitDuration)
     {
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(callerCt, _lifetimeCts.Token);
         var ct = linkedCts.Token;
-        var deadline = Environment.TickCount64 + (long)StartupWait.TotalMilliseconds;
+        var deadline = Environment.TickCount64 + (long)waitDuration.TotalMilliseconds;
         string? launchError = null;
         var attemptedLaunch = false;
         Exception? lastConnectError = null;
@@ -345,7 +356,7 @@ public sealed class BackendClient : IBackendClient
                 }
 
                 lastConnectError = ex;
-                if (!attemptedLaunch)
+                if (autoLaunch && !attemptedLaunch)
                 {
                     attemptedLaunch = true;
                     Process? process;
@@ -378,7 +389,8 @@ public sealed class BackendClient : IBackendClient
                 }
 
                 var remaining = deadline - Environment.TickCount64;
-                var delayMs = (int)Math.Min(RetryInterval.TotalMilliseconds, Math.Max(1, remaining));
+                var delayInterval = attemptedLaunch ? LaunchRetryInterval : RetryInterval;
+                var delayMs = (int)Math.Min(delayInterval.TotalMilliseconds, Math.Max(1, remaining));
                 try
                 {
                     await Task.Delay(delayMs, ct).ConfigureAwait(false);
@@ -439,7 +451,8 @@ public sealed class BackendClient : IBackendClient
                 }
 
                 var remaining = deadline - Environment.TickCount64;
-                var delayMs = (int)Math.Min(RetryInterval.TotalMilliseconds, Math.Max(1, remaining));
+                var delayInterval = attemptedLaunch ? LaunchRetryInterval : RetryInterval;
+                var delayMs = (int)Math.Min(delayInterval.TotalMilliseconds, Math.Max(1, remaining));
                 try
                 {
                     await Task.Delay(delayMs, ct).ConfigureAwait(false);
@@ -456,7 +469,10 @@ public sealed class BackendClient : IBackendClient
         ThrowIfCanceledOrDisposed(callerCt, ct);
 
         var detail = launchError ?? lastConnectError?.Message;
-        var finalMessage = $"Unable to connect to backend at '{_endpoint.SocketPath}' after {StartupWait.TotalSeconds:0} seconds." +
+        var waitSuffix = waitDuration > TimeSpan.Zero
+            ? $" after {waitDuration.TotalSeconds:0.#} seconds"
+            : "";
+        var finalMessage = $"Unable to connect to backend at '{_endpoint.SocketPath}'{waitSuffix}." +
             (string.IsNullOrWhiteSpace(detail) ? "" : $" {detail}");
         _lastError = finalMessage;
         throw new DomainException(ErrorCodes.IoError, finalMessage);

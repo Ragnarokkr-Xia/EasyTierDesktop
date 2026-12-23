@@ -10,6 +10,7 @@ using AwAUI.Text.Testing;
 using AwAUI.UI;
 using EasyTierDesktop.App.Components;
 using EasyTierDesktop.App.Services;
+using EasyTierDesktop.Contracts.Dto;
 using EasyTierDesktop.Tests.Fakes;
 using Xunit;
 
@@ -218,5 +219,31 @@ public class StatusBarTests
         Assert.NotNull(store.SystemInfo.Value);
         Assert.Empty(host.FindAll(element =>
             string.Equals(element.GetAttribute("data-slot"), "arc-hold-to-confirm", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task ClickDisconnectedBackend_ConnectionFailure_ShowsStartBackendPrompt()
+    {
+        var fake = new FakeBackendClient();
+        await using var store = new AppStore(fake, reconnectInterval: TimeSpan.FromMinutes(1));
+        await store.InitializeAsync();
+        await store.StopBackendAsync();
+        fake.EnsureConnectedException = new DomainException(ErrorCodes.IoError, "backend unavailable");
+
+        using var host = new HeadlessHost();
+        host.Mount(() => new StatusBar { Store = store });
+        var trigger = Assert.Single(host.FindAll(element =>
+            (element.GetAttribute("class") ?? "").Contains("status-backend-trigger", StringComparison.Ordinal)));
+        host.Click(trigger);
+
+        for (var i = 0; i < 100 && !store.ShowStartBackendPrompt.Value; i++)
+        {
+            await Task.Delay(10);
+            host.Frame();
+        }
+
+        Assert.True(store.ShowStartBackendPrompt.Value);
+        Assert.Equal(ConnectionState.Error, store.Connection.Value);
+        Assert.Equal(0, fake.StartBackendAndConnectCalls);
     }
 }

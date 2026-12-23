@@ -39,6 +39,10 @@ public partial class App
 
     void DismissError() => _store.DismissError();
 
+    void ConfirmStartBackend() => _ = _store.StartBackendAsync();
+
+    void DismissStartBackendPrompt() => _store.DismissStartBackendPrompt();
+
     void Dispatch(Action action)
     {
         var dispatcher = Root?.Host?.Dispatcher;

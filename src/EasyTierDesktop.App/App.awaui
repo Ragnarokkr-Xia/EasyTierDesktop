@@ -36,4 +36,12 @@
         </div>
     </div>
     <StatusBar Store="_store" />
+    <ConfirmDialog Open="@_store.ShowStartBackendPrompt.Value"
+                   Title="@_store.T("backend.start.title")"
+                   Message="@_store.T("backend.start.message")"
+                   ConfirmLabel="@_store.T("backend.start.confirm")"
+                   CancelLabel="@_store.T("common.cancel")"
+                   Destructive="false"
+                   OnConfirm="ConfirmStartBackend"
+                   OnCancel="DismissStartBackendPrompt" />
 </div>

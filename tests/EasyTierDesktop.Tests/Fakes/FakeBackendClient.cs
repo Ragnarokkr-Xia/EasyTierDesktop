@@ -67,8 +67,11 @@ public sealed class FakeBackendClient : IBackendClient
     public RunState StopState { get; set; } = RunState.Stopped;
 
     public int EnsureConnectedCalls { get; private set; }
+    public int StartBackendAndConnectCalls { get; private set; }
     public int HelloCalls { get; private set; }
     public int StopBackendCalls { get; private set; }
+
+    public Exception? StartBackendAndConnectException { get; set; }
     public int ConfigListCalls { get; private set; }
     public int ConfigGetCalls { get; private set; }
     public int ConfigCreateCalls { get; private set; }
@@ -200,6 +203,23 @@ public sealed class FakeBackendClient : IBackendClient
         }
 
         ThrowIfBefore(Operations.SystemHello);
+        IsConnected = true;
+        LastError = null;
+        return Task.CompletedTask;
+    }
+
+    public Task StartBackendAndConnectAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        StartBackendAndConnectCalls++;
+        ThrowIfBefore(Operations.SystemHello);
+        if (StartBackendAndConnectException is not null)
+        {
+            IsConnected = false;
+            LastError = StartBackendAndConnectException.Message;
+            return Task.FromException(StartBackendAndConnectException);
+        }
+
         IsConnected = true;
         LastError = null;
         return Task.CompletedTask;

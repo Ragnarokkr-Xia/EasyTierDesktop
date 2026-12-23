@@ -380,6 +380,80 @@ public class BackendClientTests
         Assert.Equal(1, server.Requests.Count(r => r.Op == Operations.SystemHello));
     }
 
+    private static (string Script, string Marker) CreateLaunchMarkerScript(TempDirectory temp)
+    {
+        Directory.CreateDirectory(temp.Path);
+        var marker = Path.Combine(temp.Path, "backend-launched");
+        var script = Path.Combine(temp.Path, "fake-backend.sh");
+        File.WriteAllText(script, $"#!/bin/sh\ntouch \"{marker}\"\n");
+        File.SetUnixFileMode(
+            script,
+            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        return (script, marker);
+    }
+
+    [Fact]
+    public async Task EnsureConnectedAsync_Unavailable_DoesNotLaunchBackend()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var temp = new TempDirectory();
+        var (script, marker) = CreateLaunchMarkerScript(temp);
+        var oldBackend = Environment.GetEnvironmentVariable("EASYTIER_DESKTOP_BACKEND");
+        try
+        {
+            Environment.SetEnvironmentVariable("EASYTIER_DESKTOP_BACKEND", script);
+            await using var client = new BackendClient(
+                new BackendEndpoint(Path.Combine(temp.Path, "missing.sock")));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            var error = await Assert.ThrowsAsync<DomainException>(() => client.EnsureConnectedAsync(cts.Token));
+
+            Assert.Equal(ErrorCodes.IoError, error.Code);
+            Assert.False(File.Exists(marker));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("EASYTIER_DESKTOP_BACKEND", oldBackend);
+        }
+    }
+
+    [Fact]
+    public async Task StartBackendAndConnectAsync_LaunchesBackendOnlyWhenRequested()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        using var temp = new TempDirectory();
+        var (script, marker) = CreateLaunchMarkerScript(temp);
+        var oldBackend = Environment.GetEnvironmentVariable("EASYTIER_DESKTOP_BACKEND");
+        try
+        {
+            Environment.SetEnvironmentVariable("EASYTIER_DESKTOP_BACKEND", script);
+            await using var client = new BackendClient(
+                new BackendEndpoint(Path.Combine(temp.Path, "missing.sock")));
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            var connectTask = client.StartBackendAndConnectAsync(cts.Token);
+            await WaitUntilAsync(() => File.Exists(marker), "backend launch marker", 3000);
+            cts.Cancel();
+
+            var error = await Assert.ThrowsAnyAsync<Exception>(
+                () => connectTask.WaitAsync(TimeSpan.FromSeconds(3)));
+            Assert.True(error is OperationCanceledException or DomainException);
+            Assert.False(client.IsConnected);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("EASYTIER_DESKTOP_BACKEND", oldBackend);
+        }
+    }
+
     [Fact]
     public async Task Handshake_SendsHelloAndCachesSystemInfo()
     {
