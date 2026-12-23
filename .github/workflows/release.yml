@@ -39,12 +39,6 @@ jobs:
           - os: ubuntu-latest
             name: linux
             artifact: EasyTierDesktop-linux.tar.gz
-          - os: windows-latest
-            name: windows
-            artifact: EasyTierDesktop-windows.zip
-          - os: macos-latest
-            name: macos
-            artifact: EasyTierDesktop-macos.tar.gz
 
     runs-on: ${{ matrix.os }}
     steps:
