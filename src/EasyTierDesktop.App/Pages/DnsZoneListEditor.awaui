@@ -19,7 +19,7 @@
 </div>
 
 @code {
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
     public IReadOnlyList<DnsZone> Items { get; set; } = Array.Empty<DnsZone>();
     public Action<IReadOnlyList<DnsZone>>? OnChanged { get; set; }
 

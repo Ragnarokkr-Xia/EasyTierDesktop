@@ -90,7 +90,7 @@
 </div>
 
 @code {
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
 
     readonly State<bool> _stopDialogOpen = new(false);
 

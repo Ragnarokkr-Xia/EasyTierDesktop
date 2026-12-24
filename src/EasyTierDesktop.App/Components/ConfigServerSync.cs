@@ -9,7 +9,7 @@ namespace EasyTierDesktop.App.Components;
 /// </summary>
 public sealed partial class ConfigServerSync : Component
 {
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
     public Action? OnConfigServerChanged { get; set; }
 
     protected override Node Build()

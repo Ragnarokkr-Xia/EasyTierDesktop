@@ -7,7 +7,7 @@ namespace EasyTierDesktop.App.Components;
 
 public sealed partial class ThemeSync : Component
 {
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
 
     protected override Node Build()
     {

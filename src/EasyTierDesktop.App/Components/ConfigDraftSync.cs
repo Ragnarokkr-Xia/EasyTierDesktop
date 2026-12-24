@@ -10,7 +10,7 @@ namespace EasyTierDesktop.App.Components;
 /// </summary>
 public sealed partial class ConfigDraftSync : Component
 {
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
     public Action<NetworkConfig?>? OnEditingConfigChanged { get; set; }
 
     protected override Node Build()

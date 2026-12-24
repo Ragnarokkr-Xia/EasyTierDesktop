@@ -19,7 +19,7 @@
 </div>
 
 @code {
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
     public IReadOnlyList<ServerPeer> Items { get; set; } = Array.Empty<ServerPeer>();
     public Action<IReadOnlyList<ServerPeer>>? OnChanged { get; set; }
 

@@ -13,7 +13,7 @@ public partial class SettingsPage
 
     readonly State<string?> _maxEntriesText = new((string?)null);
 
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
 
     bool SettingsDisabled => Store.Settings.Value is null || Store.Busy.Value;
 

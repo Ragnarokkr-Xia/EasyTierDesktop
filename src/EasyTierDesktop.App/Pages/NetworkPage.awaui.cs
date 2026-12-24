@@ -11,7 +11,7 @@ public partial class NetworkPage
     readonly State<ConfigSummary?> _deleteTarget = new((ConfigSummary?)null);
     readonly State<int> _editorRevision = new(0);
 
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
 
     string EditorKey =>
         (Store.SelectedInstance.Value ?? "") + ":" +

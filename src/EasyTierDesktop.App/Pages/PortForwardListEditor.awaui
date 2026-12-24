@@ -19,7 +19,7 @@
 </div>
 
 @code {
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
     public IReadOnlyList<PortForwardRule> Items { get; set; } = Array.Empty<PortForwardRule>();
     public Action<IReadOnlyList<PortForwardRule>>? OnChanged { get; set; }
 

@@ -21,7 +21,7 @@ public partial class ConfigEditor
     readonly State<bool> _renameOpen = new(false);
     readonly State<Dictionary<string, string>> _numberTexts = new(new Dictionary<string, string>());
 
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
 
     string InstanceName => _draft.Value?.InstanceName ?? Store.SelectedInstance.Value ?? "";
 

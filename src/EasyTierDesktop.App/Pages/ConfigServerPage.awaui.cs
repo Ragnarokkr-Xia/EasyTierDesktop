@@ -9,7 +9,7 @@ public partial class ConfigServerPage
 {
     readonly State<ConfigServerSettings> _draft = new(new ConfigServerSettings());
 
-    public AppStore Store { get; set; } = null!;
+    public AppStore Store { get; set; } = PreviewStore.ForDesignMode!;
 
     ConfigServerState State => Store.ConfigServer.Value?.State ?? ConfigServerState.Disconnected;
 
