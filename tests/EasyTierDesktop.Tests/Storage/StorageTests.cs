@@ -72,20 +72,25 @@ public class StorageTests
         var oldSocket = Environment.GetEnvironmentVariable("EASYTIER_DESKTOP_SOCKET");
         var envDataDir = Path.Combine(temp.Path, "env-data");
         var explicitDataDir = Path.Combine(temp.Path, "explicit-data");
-        var socketPath = Path.Combine(temp.Path, "custom.sock");
+        var socketOverride = OperatingSystem.IsWindows()
+            ? "CustomSocket"
+            : Path.Combine(temp.Path, "custom.sock");
+        var expectedSocket = OperatingSystem.IsWindows()
+            ? @"\\.\pipe\CustomSocket"
+            : socketOverride;
 
         try
         {
             Environment.SetEnvironmentVariable("EASYTIER_DESKTOP_DATA_DIR", envDataDir);
-            Environment.SetEnvironmentVariable("EASYTIER_DESKTOP_SOCKET", socketPath);
+            Environment.SetEnvironmentVariable("EASYTIER_DESKTOP_SOCKET", socketOverride);
 
             var fromEnv = AppPaths.Resolve();
             Assert.Equal(envDataDir, fromEnv.DataDirectory);
-            Assert.Equal(socketPath, fromEnv.SocketPath);
+            Assert.Equal(expectedSocket, fromEnv.SocketPath);
 
             var fromOverride = AppPaths.Resolve(explicitDataDir);
             Assert.Equal(explicitDataDir, fromOverride.DataDirectory);
-            Assert.Equal(socketPath, fromOverride.SocketPath);
+            Assert.Equal(expectedSocket, fromOverride.SocketPath);
             Assert.Equal(Path.Combine(explicitDataDir, "easytier-desktop.db"), fromOverride.DatabasePath);
         }
         finally

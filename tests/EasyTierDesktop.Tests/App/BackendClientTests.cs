@@ -395,9 +395,13 @@ public class BackendClientTests
         var marker = Path.Combine(temp.Path, "backend-launched");
         var script = Path.Combine(temp.Path, "fake-backend.sh");
         File.WriteAllText(script, $"#!/bin/sh\ntouch \"{marker}\"\n");
-        File.SetUnixFileMode(
-            script,
-            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(
+                script,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
         return (script, marker);
     }
 
