@@ -16,6 +16,9 @@ case "$(uname -s)" in
     Darwin*)
         LIB_NAME="libeasytier_ffi.dylib"
         ;;
+    MINGW*|MSYS*|CYGWIN*)
+        LIB_NAME="easytier_ffi.dll"
+        ;;
     *)
         echo "error: unsupported operating system: $(uname -s)" >&2
         exit 1

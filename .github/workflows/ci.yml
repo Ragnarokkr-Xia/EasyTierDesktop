@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  EASYTIER_VERSION: v2.7.2
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Cache native EasyTier FFI
+        id: ffi-cache
+        uses: actions/cache@v6
+        with:
+          path: native/libeasytier_ffi.so
+          key: ffi-${{ runner.os }}-${{ runner.arch }}-${{ env.EASYTIER_VERSION }}-${{ hashFiles('scripts/build-ffi.sh') }}
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Set up Rust 1.95
+        if: steps.ffi-cache.outputs.cache-hit != 'true'
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: '1.95'
+          rustflags: ''
+          cache: false
+
+      - name: Install Linux build dependencies
+        if: steps.ffi-cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config clang llvm lld mold zlib1g-dev
+
+      - name: Set up protoc
+        if: steps.ffi-cache.outputs.cache-hit != 'true'
+        uses: arduino/setup-protoc@v3
+        with:
+          version: "35.1"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build native EasyTier FFI
+        if: steps.ffi-cache.outputs.cache-hit != 'true'
+        run: bash scripts/build-ffi.sh
+
+      - name: Build
+        run: dotnet build EasyTierDesktop.slnx -c Release --nologo
+
+      - name: Test
+        run: dotnet test tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj -c Release --no-build --nologo

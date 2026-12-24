@@ -31,7 +31,7 @@ EasyTier Desktop 是一个跨平台的 [EasyTier](https://github.com/EasyTier/Ea
 - **.NET SDK 11 或更高版本**用于构建，**.NET 11 运行时**用于运行开发（框架依赖）构建。所有项目目标框架均为 `net11.0`。Release 发布使用 NativeAOT（应用和后端均已启用 `PublishAot`），因此发布后的 Linux 可执行文件不需要 .NET 运行时；在 Linux 上使用 NativeAOT 发布需要 `clang` 和 `zlib1g-dev`。
 - **Rust 1.95 或更高版本**、`git`、`protoc` 以及 C 工具链，用于从上游源码构建原生 EasyTier FFI 库。Linux 上推荐安装 `clang`、`llvm`、`lld`、`mold`（`mold` 不可用时构建脚本会回退到 `lld` 或 `bfd`）。
 - **网络访问**：用于拉取固定版本的 EasyTier 源码标签，除非你自行提供预编译库（见下文 `EASYTIER_FFI_PATH`）。
-- **支持平台：** Linux（x86_64/aarch64）、Windows（x86_64/arm64）、macOS（x86_64/arm64）。FFI 构建脚本支持 Linux 和 macOS；CI 和发布工作流在 Linux 上构建和测试。Linux x86_64 是本仓库用于端到端验证的平台。
+- **支持平台：** Linux（x86_64/aarch64）、Windows（x86_64/arm64）、macOS（x86_64/arm64）。FFI 构建脚本支持 Linux、macOS 和 Windows（Git Bash）；发布工作流在 Linux 上测试并打包 Linux 和 Windows。Linux x86_64 是本仓库用于端到端验证的平台。
 - **构建、测试、配置编辑、日志、设置、Config Server 管理调用以及 `no_tun = true` 实例均不需要 root/Administrator 权限。** 真实 TUN 创建在 Linux 上需要 root，在 Windows 上需要 Administrator。
 
 ## 快速开始
@@ -40,13 +40,13 @@ EasyTier Desktop 是一个跨平台的 [EasyTier](https://github.com/EasyTier/Ea
 
 ### 1. 构建原生 EasyTier FFI 库
 
-Linux/macOS：
+Linux/macOS/Windows（Git Bash）：
 
 ```bash
 bash scripts/build-ffi.sh
 ```
 
-脚本会从 `https://github.com/EasyTier/EasyTier` 浅拉取固定版本 EasyTier 上游标签 **v2.7.2** 到 `native/.easytier-ffi-build`，执行 `cargo build --release --package easytier-ffi` 构建 `easytier-ffi` crate，并把生成的动态库（`libeasytier_ffi.so` 或 `libeasytier_ffi.dylib`）安装到 `native/`。构建目录和二进制文件已被 gitignore；当库存在时 MSBuild 会将其复制到后端和测试输出目录。重复运行脚本会复用缓存的源码检出和 Cargo target 目录，因此重建是增量的。首次构建需要联网拉取源码和 Cargo 依赖，可能需要几分钟。
+脚本会从 `https://github.com/EasyTier/EasyTier` 浅拉取固定版本 EasyTier 上游标签 **v2.7.2** 到 `native/.easytier-ffi-build`，执行 `cargo build --release --package easytier-ffi` 构建 `easytier-ffi` crate，并把生成的动态库（`libeasytier_ffi.so`、`libeasytier_ffi.dylib` 或 `easytier_ffi.dll`）安装到 `native/`。构建目录和二进制文件已被 gitignore；当库存在时 MSBuild 会将其复制到后端和测试输出目录。重复运行脚本会复用缓存的源码检出和 Cargo target 目录，因此重建是增量的。首次构建需要联网拉取源码和 Cargo 依赖，可能需要几分钟。
 
 - 可用 `EASYTIER_VERSION` 覆盖 EasyTier 标签或 ref（默认 `v2.7.2`；本产品针对 2.7.2 设计和测试）。
 - 可用 `EASYTIER_REPO_URL` 覆盖上游仓库地址（用于镜像）。
@@ -266,7 +266,7 @@ EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/
 ## 原生 FFI 详情
 
 - 后端集成使用从 EasyTier 上游 **v2.7.2** 源码构建的原生 **EasyTier FFI** 库（commit `2d5d1c9ee8538dbed4e3111f4f19e73a279a7d3c`，LGPL-3.0 许可）。`easytier-ffi` crate 位于上游仓库的 `easytier-contrib/easytier-ffi`。
-- `scripts/build-ffi.sh` 拉取固定 EasyTier 标签，以 Release 模式构建 `easytier-ffi`，并把 `libeasytier_ffi.so` 或 `libeasytier_ffi.dylib` 复制到 `native/`。
+- `scripts/build-ffi.sh` 拉取固定 EasyTier 标签，以 Release 模式构建 `easytier-ffi`，并把 `libeasytier_ffi.so`、`libeasytier_ffi.dylib` 或 `easytier_ffi.dll` 复制到 `native/`。
 - `native/include/easytier_ffi.h` 是检入仓库的参考头文件，基于上游 v2.7.2 FFI 源码重建（FFI C ABI 与 v2.7.1 相比没有变化），并针对未变函数与 EasyTier v2.6.4 FFI 头文件交叉核对。它仅作为托管 P/Invoke 层的文档，不参与编译。
 - 如果库缺失或加载失败，后端仍会启动；非 FFI 功能（配置列表/编辑、日志、设置）仍可用，依赖 FFI 的操作返回 `ffi_unavailable`。可设置 `EASYTIER_FFI_PATH`（或 `--ffi`）指向自定义库。
 - FFI 回调永远不会直接调用 FFI；事件会排队并异步处理，所有 FFI 调用通过 `IFfiRuntime` 串行化。
@@ -274,7 +274,8 @@ EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/
 
 ## 自动构建与发布
 
-- 推送版本标签（`v*`）会执行 `.github/workflows/release.yml`：从 EasyTier 上游源码构建原生 FFI、在 Linux 上运行测试、使用 NativeAOT 发布 Linux 版应用和后端、打包 Linux Release 压缩包并上传 artifact，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz` 和 `SHA256SUMS.txt`。
+- 手动运行 `.github/workflows/ci.yml`（仅 `workflow_dispatch`）会从 EasyTier 上游源码构建原生 FFI、构建解决方案并在 Linux 上运行测试。
+- 推送版本标签（`v*`）或手动运行 `.github/workflows/release.yml` 会构建或恢复缓存的 native FFI、在 Linux 上运行测试、使用 NativeAOT 发布 Linux 和 Windows 版应用与后端、打包 Release 压缩包并上传 artifact，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz`、`EasyTierDesktop-windows.zip` 和 `SHA256SUMS.txt`。
 
 ```bash
 git tag v0.1.0

@@ -62,7 +62,20 @@ jobs:
 
   package:
     needs: test
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+            artifact: EasyTierDesktop-linux.tar.gz
+            ffi_path: native/libeasytier_ffi.so
+          - os: windows-latest
+            name: windows
+            artifact: EasyTierDesktop-windows.zip
+            ffi_path: native/easytier_ffi.dll
+
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -71,7 +84,7 @@ jobs:
         id: ffi-cache
         uses: actions/cache@v6
         with:
-          path: native/libeasytier_ffi.so
+          path: ${{ matrix.ffi_path }}
           key: ffi-${{ runner.os }}-${{ runner.arch }}-${{ env.EASYTIER_VERSION }}-${{ hashFiles('scripts/build-ffi.sh') }}
 
       - name: Set up .NET 11
@@ -88,6 +101,7 @@ jobs:
           cache: false
 
       - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config clang llvm lld mold zlib1g-dev
 
       - name: Set up protoc
@@ -99,6 +113,7 @@ jobs:
 
       - name: Build native EasyTier FFI
         if: steps.ffi-cache.outputs.cache-hit != 'true'
+        shell: bash
         run: bash scripts/build-ffi.sh
 
       - name: Publish backend
@@ -107,20 +122,38 @@ jobs:
       - name: Publish app
         run: dotnet publish src/EasyTierDesktop.App/EasyTierDesktop.App.csproj -c Release -o publish --nologo
 
-      - name: Remove debug symbols
+      - name: Remove debug symbols (Unix)
+        if: runner.os != 'Windows'
         run: find publish -maxdepth 1 -type f \( -name '*.dbg' -o -name '*.pdb' \) -delete
 
-      - name: Add docs to package
+      - name: Remove debug symbols (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Remove-Item publish/*.pdb,publish/*.dbg -Force -ErrorAction SilentlyContinue
+
+      - name: Add docs to package (Unix)
+        if: runner.os != 'Windows'
         run: cp README.md README.zh-CN.md LICENSE THIRD-PARTY-NOTICES.md publish/
 
-      - name: Create archive
-        run: tar -czf EasyTierDesktop-linux.tar.gz -C publish .
+      - name: Add docs to package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Copy-Item README.md,README.zh-CN.md,LICENSE,THIRD-PARTY-NOTICES.md -Destination publish
+
+      - name: Create archive (Unix)
+        if: runner.os != 'Windows'
+        run: tar -czf "${{ matrix.artifact }}" -C publish .
+
+      - name: Create archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath "${{ matrix.artifact }}" -Force
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: linux
-          path: EasyTierDesktop-linux.tar.gz
+          name: ${{ matrix.name }}
+          path: ${{ matrix.artifact }}
           if-no-files-found: error
 
   release:
