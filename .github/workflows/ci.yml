@@ -11,7 +11,18 @@ env:
 
 jobs:
   build-test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+            ffi_path: native/libeasytier_ffi.so
+          - os: windows-latest
+            name: windows
+            ffi_path: native/easytier_ffi.dll
+
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -20,7 +31,7 @@ jobs:
         id: ffi-cache
         uses: actions/cache@v6
         with:
-          path: native/libeasytier_ffi.so
+          path: ${{ matrix.ffi_path }}
           key: ffi-${{ runner.os }}-${{ runner.arch }}-${{ env.EASYTIER_VERSION }}-${{ hashFiles('scripts/build-ffi.sh') }}
 
       - name: Set up .NET 11
@@ -37,7 +48,7 @@ jobs:
           cache: false
 
       - name: Install Linux build dependencies
-        if: steps.ffi-cache.outputs.cache-hit != 'true'
+        if: runner.os == 'Linux' && steps.ffi-cache.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y build-essential pkg-config clang llvm lld mold zlib1g-dev
 
       - name: Set up protoc
@@ -49,6 +60,7 @@ jobs:
 
       - name: Build native EasyTier FFI
         if: steps.ffi-cache.outputs.cache-hit != 'true'
+        shell: bash
         run: bash scripts/build-ffi.sh
 
       - name: Build

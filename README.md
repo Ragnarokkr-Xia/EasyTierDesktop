@@ -274,7 +274,7 @@ Data directory contents:
 
 ## Automated builds and releases
 
-- Manually running `.github/workflows/ci.yml` (`workflow_dispatch` only) builds the native FFI from upstream EasyTier source, builds the solution, and runs tests on Linux.
+- Manually running `.github/workflows/ci.yml` (`workflow_dispatch` only) builds or restores the cached native FFI, builds the solution, and runs tests on Linux and Windows. Running it on `main` also warms the default-branch FFI caches used by tag releases.
 - Pushing a version tag (`v*`) or manually running `.github/workflows/release.yml` builds or restores the cached native FFI, tests on Linux, publishes the app and backend with NativeAOT for Linux and Windows, packages the Release archives, uploads the artifacts, and creates a GitHub Release with `EasyTierDesktop-linux.tar.gz`, `EasyTierDesktop-windows.zip`, and `SHA256SUMS.txt`.
 
 ```bash

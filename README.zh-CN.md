@@ -274,7 +274,7 @@ EASYTIER_DESKTOP_SOCKET=/tmp/easytier-desktop/backend.sock /opt/EasyTierDesktop/
 
 ## 自动构建与发布
 
-- 手动运行 `.github/workflows/ci.yml`（仅 `workflow_dispatch`）会从 EasyTier 上游源码构建原生 FFI、构建解决方案并在 Linux 上运行测试。
+- 手动运行 `.github/workflows/ci.yml`（仅 `workflow_dispatch`）会构建或恢复缓存的原生 FFI、构建解决方案并在 Linux 和 Windows 上运行测试。在 `main` 上运行还会预热默认分支的 FFI 缓存，供 tag 发布复用。
 - 推送版本标签（`v*`）或手动运行 `.github/workflows/release.yml` 会构建或恢复缓存的 native FFI、在 Linux 上运行测试、使用 NativeAOT 发布 Linux 和 Windows 版应用与后端、打包 Release 压缩包并上传 artifact，然后创建 GitHub Release，包含 `EasyTierDesktop-linux.tar.gz`、`EasyTierDesktop-windows.zip` 和 `SHA256SUMS.txt`。
 
 ```bash
