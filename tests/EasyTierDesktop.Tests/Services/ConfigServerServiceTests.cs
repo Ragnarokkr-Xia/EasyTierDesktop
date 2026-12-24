@@ -812,8 +812,10 @@ public class ConfigServerServiceTests
             "remote-stale",
             "network-stale",
             null));
+        f.Ffi.ConfigServerConnected = false;
         var reconnecting = await service.ConnectAsync();
         Assert.Equal(ConfigServerState.Connecting, reconnecting.State);
+        f.Ffi.ConfigServerConnected = true;
         await WaitForStatusAsync(service, s => s.State == ConfigServerState.Connected && s.Connected, "second connected");
         await Task.Delay(250);
 
