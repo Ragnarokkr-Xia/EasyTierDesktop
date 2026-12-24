@@ -19,9 +19,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Cache native EasyTier FFI
+      - name: Restore native EasyTier FFI cache
         id: ffi-cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: native/libeasytier_ffi.so
           key: ffi-${{ runner.os }}-${{ runner.arch }}-${{ env.EASYTIER_VERSION }}-${{ hashFiles('scripts/build-ffi.sh') }}
@@ -57,8 +57,20 @@ jobs:
       - name: Build
         run: dotnet build EasyTierDesktop.slnx -c Release --nologo
 
+      - name: Test native FFI
+        id: test_ffi
+        run: dotnet test tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj -c Release --no-build --nologo --filter "FullyQualifiedName~EasyTierDesktop.Tests.Interop.NativeFfiSmokeTests"
+
+      - name: Save native EasyTier FFI cache
+        if: success() && steps.ffi-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: native/libeasytier_ffi.so
+          key: ffi-${{ runner.os }}-${{ runner.arch }}-${{ env.EASYTIER_VERSION }}-${{ hashFiles('scripts/build-ffi.sh') }}
+
       - name: Test
-        run: dotnet test tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj -c Release --no-build --nologo
+        if: ${{ !cancelled() && (steps.test_ffi.outcome == 'success' || steps.test_ffi.outcome == 'failure') }}
+        run: dotnet test tests/EasyTierDesktop.Tests/EasyTierDesktop.Tests.csproj -c Release --no-build --nologo --filter "FullyQualifiedName!~EasyTierDesktop.Tests.Interop.NativeFfiSmokeTests"
 
   package:
     needs: test
