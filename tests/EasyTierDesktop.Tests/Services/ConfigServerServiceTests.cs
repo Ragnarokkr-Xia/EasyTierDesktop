@@ -273,6 +273,9 @@ public class ConfigServerServiceTests
         f.Ffi.ConfigServerConnected = true;
         var connected = await WaitForStatusAsync(service, s => s.State == ConfigServerState.Connected && s.Connected, "connected state");
         Assert.True(connected.Connected);
+        await WaitUntilAsync(
+            () => f.StateEvents.Any(s => s.State == ConfigServerState.Connected),
+            "connected state event");
         Assert.Contains(f.StateEvents, s => s.State == ConfigServerState.Connected);
 
         f.Ffi.ConfigServerConnected = false;

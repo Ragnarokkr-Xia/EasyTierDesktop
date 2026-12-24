@@ -82,6 +82,24 @@ mkdir -p "$NATIVE_DIR"
 cp "$LIB_PATH" "$NATIVE_DIR/$LIB_NAME"
 chmod +x "$NATIVE_DIR/$LIB_NAME"
 
+if [ "$LIB_NAME" = "easytier_ffi.dll" ]; then
+    case "$TARGET_TRIPLE" in
+        x86_64*) THIRD_PARTY_ARCH="x86_64" ;;
+        i686*|i586*) THIRD_PARTY_ARCH="i686" ;;
+        aarch64*) THIRD_PARTY_ARCH="arm64" ;;
+        *) THIRD_PARTY_ARCH="" ;;
+    esac
+
+    THIRD_PARTY_DIR="$BUILD_DIR/easytier/third_party/$THIRD_PARTY_ARCH"
+    if [ -n "$THIRD_PARTY_ARCH" ] && [ -d "$THIRD_PARTY_DIR" ]; then
+        for runtime_file in "$THIRD_PARTY_DIR"/*.dll "$THIRD_PARTY_DIR"/*.sys; do
+            if [ -f "$runtime_file" ]; then
+                cp "$runtime_file" "$NATIVE_DIR/"
+            fi
+        done
+    fi
+fi
+
 if command -v sha256sum >/dev/null 2>&1; then
     CHECKSUM="$(sha256sum "$NATIVE_DIR/$LIB_NAME" | awk '{ print $1 }')"
 else

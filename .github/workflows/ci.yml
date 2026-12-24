@@ -17,10 +17,15 @@ jobs:
         include:
           - os: ubuntu-latest
             name: linux
-            ffi_path: native/libeasytier_ffi.so
+            ffi_paths: |
+              native/libeasytier_ffi.so
           - os: windows-latest
             name: windows
-            ffi_path: native/easytier_ffi.dll
+            ffi_paths: |
+              native/easytier_ffi.dll
+              native/Packet.dll
+              native/wintun.dll
+              native/WinDivert*.sys
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -31,7 +36,7 @@ jobs:
         id: ffi-cache
         uses: actions/cache@v6
         with:
-          path: ${{ matrix.ffi_path }}
+          path: ${{ matrix.ffi_paths }}
           key: ffi-${{ runner.os }}-${{ runner.arch }}-${{ env.EASYTIER_VERSION }}-${{ hashFiles('scripts/build-ffi.sh') }}
 
       - name: Set up .NET 11

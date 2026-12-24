@@ -19,5 +19,9 @@
     <None Include="../../native/libeasytier_ffi.so" Condition="Exists('../../native/libeasytier_ffi.so')" Link="libeasytier_ffi.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../native/libeasytier_ffi.dylib" Condition="Exists('../../native/libeasytier_ffi.dylib')" Link="libeasytier_ffi.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="../../native/easytier_ffi.dll" Condition="Exists('../../native/easytier_ffi.dll')" Link="easytier_ffi.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../native/Packet.dll" Condition="Exists('../../native/Packet.dll')" Link="Packet.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../native/wintun.dll" Condition="Exists('../../native/wintun.dll')" Link="wintun.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../native/WinDivert64.sys" Condition="Exists('../../native/WinDivert64.sys')" Link="WinDivert64.sys" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../native/WinDivert32.sys" Condition="Exists('../../native/WinDivert32.sys')" Link="WinDivert32.sys" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
