@@ -11,6 +11,18 @@ EasyTier Desktop 是一个跨平台的 [EasyTier](https://github.com/EasyTier/Ea
 
 关闭 GUI 后后端可以继续保持运行（ detached，用于维持配置服务端连接）；后端按用户/套接字保证单实例。
 
+## 截图
+
+以下截图展示真实的 EasyTier Desktop 界面（使用预置的演示数据）。每张图片沿对角线分割：左侧为浅色主题，右侧为深色主题。
+
+| 网络配置 — 运行时 | 网络配置 — 编辑器 |
+| --- | --- |
+| ![网络配置页的运行实例运行状态视图](docs/images/network-runtime.png)<br>**运行时视图** — 运行中的实例，显示节点、代理网段和监听器 | ![网络配置页的已停止实例配置编辑器](docs/images/network-editor.png)<br>**配置编辑器** — 已停止实例的基础设置 |
+| **日志** | **配置服务端** |
+| ![日志页](docs/images/logs.png)<br>**日志** — 持久化应用日志与级别过滤 | ![配置服务端页](docs/images/config-server.png)<br>**配置服务端** — 连接状态、连接设置与托管实例 |
+| **设置** | |
+| ![设置页](docs/images/settings.png)<br>**设置** — 行为、日志级别与保留条数以及版本信息 | |
+
 ## 与 QtEasyTier 的关系
 
 本项目以 [QtEasyTier](https://github.com/qteasytier/qt-easy-tier) 作为 EasyTier 桌面工作流的行为参考，但它是独立的 C#/.NET 实现，拥有自己的架构和 UI，不复用该项目的运行时组件或资源。

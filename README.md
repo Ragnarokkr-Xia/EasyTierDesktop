@@ -11,6 +11,18 @@ EasyTier Desktop is a cross-platform desktop client for [EasyTier](https://githu
 
 The backend can stay running when the GUI closes (detached, by design, so a Config Server connection can remain active); it is single-instance per user/socket.
 
+## Screenshots
+
+The screenshots below show the real EasyTier Desktop UI with seeded demo data. Each image is split diagonally between the light theme (left) and dark theme (right).
+
+| Network — Runtime | Network — Editor |
+| --- | --- |
+| ![Network page showing a running instance runtime view](docs/images/network-runtime.png)<br>**Network runtime view** — running instance with nodes, proxy CIDRs, and listeners | ![Network page showing a stopped instance configuration editor](docs/images/network-editor.png)<br>**Configuration editor** — stopped instance basic settings |
+| **Logs** | **Config Server** |
+| ![Logs page](docs/images/logs.png)<br>**Logs** — persisted application logs with level filters | ![Config Server page](docs/images/config-server.png)<br>**Config Server** — connection status, settings, and managed instances |
+| **Settings** | |
+| ![Settings page](docs/images/settings.png)<br>**Settings** — behavior, log level and retention, and version information | |
+
 ## Relationship to QtEasyTier
 
 This project uses [QtEasyTier](https://github.com/qteasytier/qt-easy-tier) as a behavioral reference for its EasyTier desktop workflows, but is an independent C#/.NET implementation with its own architecture and UI; it shares no runtime components or assets with that project.
