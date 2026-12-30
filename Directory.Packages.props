@@ -3,11 +3,11 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
-    <PackageVersion Include="AwAUI.Desktop.App" Version="0.3.16" />
-    <PackageVersion Include="AwAUI.Markup" Version="0.3.16" />
-    <PackageVersion Include="AwAUI.Headless" Version="0.3.16" />
-    <PackageVersion Include="AwAUI.DevTools" Version="0.3.16" />
-    <PackageVersion Include="AwAUI.Arc" Version="0.3.5" />
+    <PackageVersion Include="AwAUI.Desktop.App" Version="0.3.32" />
+    <PackageVersion Include="AwAUI.Markup" Version="0.3.32" />
+    <PackageVersion Include="AwAUI.Headless" Version="0.3.32" />
+    <PackageVersion Include="AwAUI.DevTools" Version="0.3.32" />
+    <PackageVersion Include="AwAUI.Arc" Version="0.3.11" />
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
     <PackageVersion Include="Tomlyn" Version="2.11.6" />
     <PackageVersion Include="xunit" Version="2.9.3" />
